@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/catalogs/restaurant/v1/catalog.json",
+  "catalogId": "https://example.com/catalogs/restaurant/v1/catalog.json",
+  "protocolVersion": "1.0",
+  "title": "Restaurant catalog",
+  "description": "Native restaurant components rendered by the Android sample app.",
+  "components": {
+    "RestaurantList": {
+      "type": "object",
+      "description": "A vertical list of restaurant cards.",
+      "properties": {
+        "component": {
+          "const": "RestaurantList"
+        },
+        "children": {
+          "$ref": "common_types.json#/$defs/ChildList",
+          "description": "RestaurantCard ids."
+        }
+      },
+      "required": [
+        "component",
+        "children"
+      ]
+    },
+    "RestaurantCard": {
+      "type": "object",
+      "description": "A tappable restaurant card with photo, rating, address and a Navigate button.",
+      "properties": {
+        "component": {
+          "const": "RestaurantCard"
+        },
+        "restaurantId": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Restaurant id, e.g. r1."
+        },
+        "name": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Restaurant name."
+        },
+        "imageUrl": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Photo URL."
+        },
+        "rating": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Rating out of 5, e.g. 4.6."
+        },
+        "cuisine": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Cuisine, e.g. Italian."
+        },
+        "address": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Street address."
+        },
+        "lat": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Latitude, e.g. 51.5136."
+        },
+        "lng": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Longitude, e.g. -0.1316."
+        },
+        "action": {
+          "$ref": "common_types.json#/$defs/Action",
+          "description": "Dispatched when the card is tapped."
+        }
+      },
+      "required": [
+        "component",
+        "restaurantId",
+        "name",
+        "imageUrl",
+        "rating",
+        "cuisine",
+        "address",
+        "lat",
+        "lng",
+        "action"
+      ]
+    },
+    "RestaurantDetails": {
+      "type": "object",
+      "description": "Full details of one restaurant with Navigate and Call buttons.",
+      "properties": {
+        "component": {
+          "const": "RestaurantDetails"
+        },
+        "restaurantId": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Restaurant id, e.g. r1."
+        },
+        "name": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Restaurant name."
+        },
+        "imageUrl": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Photo URL."
+        },
+        "rating": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Rating out of 5, e.g. 4.6."
+        },
+        "cuisine": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Cuisine, e.g. Italian."
+        },
+        "address": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Street address."
+        },
+        "lat": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Latitude, e.g. 51.5136."
+        },
+        "lng": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Longitude, e.g. -0.1316."
+        },
+        "priceRange": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Price range, e.g. $$."
+        },
+        "phone": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Phone number."
+        },
+        "hours": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Opening hours."
+        },
+        "description": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Short description."
+        },
+        "popularDishes": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Popular dishes, comma separated."
+        }
+      },
+      "required": [
+        "component",
+        "restaurantId",
+        "name",
+        "imageUrl",
+        "rating",
+        "cuisine",
+        "address",
+        "lat",
+        "lng",
+        "priceRange",
+        "phone",
+        "hours",
+        "description",
+        "popularDishes"
+      ]
+    }
+  },
+  "$defs": {
+    "anyComponent": {
+      "oneOf": [
+        {
+          "$ref": "#/components/RestaurantList"
+        },
+        {
+          "$ref": "#/components/RestaurantCard"
+        },
+        {
+          "$ref": "#/components/RestaurantDetails"
+        }
+      ],
+      "discriminator": {
+        "propertyName": "component"
+      }
+    },
+    "anyFunction": {
+      "not": {}
+    }
+  }
+}
