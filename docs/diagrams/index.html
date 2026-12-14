@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A2UI restaurant agent</title>
+<meta name="claude:search" content="System design explainer for a demo where an Android chat app talks to a LangGraph restaurant agent over a per-turn WebSocket and renders A2UI v1.0 native cards. Shows the component diagram, two sequence diagrams (typed message and card tap), the macro-to-native-card pipeline, where the catalog lives on server and app, and the edge cases. Technical architecture page with hand-drawn SVG diagrams and a phone mock-up.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#ececee);--mute:light-dark(#55585e,#a0a3a9);--panel:light-dark(#fff,#1e1f23);--line:light-dark(#c4c6cb,#3a3c42);--hot:#ff4f00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;font-weight:500;margin:0 0 16px}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.1;font-weight:500;margin:0 0 10px}
+h3{font-size:17px;margin:0 0 6px;font-weight:600}
+p{max-width:68ch;margin:0 0 12px}
+.lede{font-size:18px}
+.mute{color:var(--mute);font-size:14px}
+code,pre{font-family:"Geist Mono",ui-monospace,monospace;font-size:13.5px}
+code{overflow-wrap:anywhere}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin:0;overflow-x:auto;line-height:1.5}
+.hot{color:var(--hot)}
+nav{display:flex;gap:18px;overflow-x:auto;padding:12px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+nav a{flex:none;color:var(--ink);text-decoration:none;font-size:15px;padding:6px 0}
+nav a:hover,nav a:focus-visible{color:var(--hot)}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:2}}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:40px;align-items:center}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0;border-top:2px solid var(--ink);margin-top:22px}
+.facts div{padding:12px 14px 6px 0}
+.facts b{display:block;font-size:24px;font-weight:500}
+.facts span{font-size:14px;color:var(--mute)}
+.phone{justify-self:center;width:min(330px,100%);background:#0d0e10;border-radius:38px;padding:12px;box-shadow:0 30px 60px -30px #0008}
+.screen{background:#f6f6f7;color:#111;border-radius:28px;padding:16px 12px;display:flex;flex-direction:column;gap:10px;font-size:14px}
+.bub{max-width:82%;padding:8px 12px;border-radius:16px;line-height:1.35}
+.me{align-self:flex-end;background:#111;color:#fff;border-bottom-right-radius:4px}
+.ag{align-self:flex-start;background:#e4e5e8;border-bottom-left-radius:4px}
+.card{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 1px 3px #0002}
+.img{height:74px}
+.cb{padding:8px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center}
+.cb strong{font-size:14px}
+.cb small{color:#555;font-size:12.5px;grid-column:1}
+.nav{grid-row:1/3;grid-column:2;background:var(--hot);color:#fff;border-radius:999px;padding:6px 10px;font-size:12.5px;font-weight:600}
+.input{margin-top:4px;background:#fff;border-radius:999px;padding:9px 14px;color:#888;font-size:13px}
+figure{margin:18px 0 0}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px;max-width:80ch}
+.scroll{overflow-x:auto}
+svg.d{width:100%;min-width:720px;height:auto;display:block;color:var(--ink)}
+svg .box{fill:var(--panel);stroke:var(--line)}
+svg .dim{opacity:.45}
+svg .grp{fill:none;stroke:var(--line);stroke-dasharray:4 5}
+svg .t{font:600 14px Geist,sans-serif;fill:currentColor}
+svg .s{font:12.5px Geist,sans-serif;fill:var(--mute)}
+svg .l{font:12.5px Geist,sans-serif;fill:currentColor}
+svg .lh{font:600 12.5px Geist,sans-serif;fill:var(--hot)}
+svg .life{stroke:var(--line);stroke-dasharray:3 5}
+svg .msg{stroke:currentColor;stroke-width:1.4;fill:none}
+svg .hotl{stroke:var(--hot);stroke-width:2;fill:none}
+svg .dash{stroke:currentColor;stroke-width:1.2;stroke-dasharray:5 4;fill:none}
+svg .note{fill:var(--bg);stroke:var(--line)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:18px}
+.step{border-top:2px solid var(--ink);padding-top:10px}
+.step.k{border-color:var(--hot)}
+.step p{font-size:15px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px;margin-top:18px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}
+.files li{margin:6px 0}
+.dark{--bg:#141517;--ink:#ececee;background:#141517;color:#ececee;--mute:#a0a3a9;--line:#3a3c42;--panel:#1e1f23}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#system">System</a><a href="#turn">A typed turn</a><a href="#tap">A card tap</a><a href="#macro">Macro to card</a><a href="#catalog">Catalog</a><a href="#edges">Edge cases</a><a href="#files">Docs</a>
+</nav>
+
+<header class="band">
+  <div class="wrap hero">
+    <div>
+      <h1>A2UI restaurant agent</h1>
+      <p class="lede">The LLM writes one short macro line. The server expands it into A2UI v1.0 JSON with real data. The phone draws it with your own Compose components. Every turn is one WebSocket: open, <code>turnStart</code>, <code>keepWaiting</code>, content, <code>turnCompleted</code>, close.</p>
+      <p>Card taps also travel as their own turn, but skip the LLM entirely, so details appear instantly and cost no tokens.</p>
+      <div class="facts">
+        <div><b>~25 tokens</b><span>LLM output for a list of cards</span></div>
+        <div><b>1 file</b><span>defines the catalog contract</span></div>
+        <div><b>0 LLM calls</b><span>for a tap on a card</span></div>
+      </div>
+    </div>
+    <div class="phone" role="img" aria-label="Phone mock-up: the user asks for restaurants nearby and gets cards with photo, rating and a Navigate button">
+      <div class="screen">
+        <div class="bub me">give me restaurants nearby</div>
+        <div class="bub ag">Here are the best places near you:</div>
+        <div class="card"><div class="img" style="background:linear-gradient(135deg,#f3b07a,#c4552d)"></div>
+          <div class="cb"><strong>Sakura Sushi Bar</strong><span class="nav">Navigate</span><small>★ 4.8 · Japanese · 12 Wardour St</small></div></div>
+        <div class="card"><div class="img" style="background:linear-gradient(135deg,#b9d58a,#5f8a3a)"></div>
+          <div class="cb"><strong>Olive &amp; Thyme</strong><span class="nav">Navigate</span><small>★ 4.7 · Mediterranean · 4 Dean St</small></div></div>
+        <div class="input">Ask about restaurants…</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section class="band" id="system">
+  <div class="wrap">
+    <h2>Two apps, one contract between them</h2>
+    <p>The phone never sees a macro, and the server never knows about Compose. What they share is the catalog: the same catalog id and the same property names on both sides.</p>
+    <figure>
+      <div class="scroll">
+      <svg class="d" viewBox="0 0 1000 440" role="img" aria-label="Component diagram: the Android app (view model and socket, A2UI processor, restaurant catalog, chat screen) talks to the Python server (WebSocket turn runner, LangGraph agent with tools, macro pipeline, catalog JSON) over one WebSocket per turn; the server's catalog JSON and the app's native catalog share the same id and property names.">
+        <defs>
+          <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+          <marker id="a1h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff4f00"/></marker>
+        </defs>
+        <text x="20" y="28" class="t">Android sample app</text>
+        <text x="600" y="28" class="t">Python server</text>
+        <rect x="20" y="40" width="380" height="380" rx="12" class="grp"/>
+        <rect x="600" y="40" width="380" height="380" rx="12" class="grp"/>
+
+        <rect x="40" y="60" width="340" height="62" rx="8" class="box"/><text x="56" y="86" class="t">ChatViewModel + TurnSocket</text><text x="56" y="106" class="s">OkHttp · one socket per turn · 15 s idle timeout</text>
+        <rect x="40" y="150" width="340" height="62" rx="8" class="box"/><text x="56" y="176" class="t">A2uiMessageProcessor</text><text x="56" y="196" class="s">androidx.a2ui.compose · active surfaces</text>
+        <rect x="40" y="240" width="340" height="62" rx="8" class="box" style="stroke:#ff4f00"/><text x="56" y="266" class="t">RestaurantCatalog (Kotlin)</text><text x="56" y="286" class="s">List · Card · Details in your design system</text>
+        <rect x="40" y="330" width="340" height="62" rx="8" class="box"/><text x="56" y="356" class="t">ChatScreen</text><text x="56" y="376" class="s">text bubbles + one A2uiSurface per turn</text>
+
+        <line x1="210" y1="122" x2="210" y2="148" class="msg" marker-end="url(#a1)"/><text x="220" y="140" class="l">a2ui frames</text>
+        <line x1="210" y1="212" x2="210" y2="238" class="msg" marker-end="url(#a1)"/><text x="220" y="230" class="l">renders with</text>
+        <line x1="210" y1="302" x2="210" y2="328" class="msg" marker-end="url(#a1)"/><text x="220" y="320" class="l">drawn in</text>
+
+        <rect x="620" y="60" width="340" height="62" rx="8" class="box"/><text x="636" y="86" class="t">main.py · /ws</text><text x="636" y="106" class="s">turnStart · keepWaiting every 2 s · turnCompleted</text>
+        <rect x="620" y="150" width="165" height="62" rx="8" class="box"/><text x="636" y="176" class="t">agent.py</text><text x="636" y="196" class="s">LangGraph → OpenRouter</text>
+        <rect x="795" y="150" width="165" height="62" rx="8" class="box"/><text x="811" y="176" class="t">tools + data</text><text x="811" y="196" class="s">10 restaurants</text>
+        <rect x="620" y="240" width="340" height="62" rx="8" class="box"/><text x="636" y="266" class="t">ui.py · macros</text><text x="636" y="286" class="s">&lt;a2ui&gt; → MacroExpander → A2UI 1.0</text>
+        <rect x="620" y="330" width="340" height="62" rx="8" class="box" style="stroke:#ff4f00"/><text x="636" y="356" class="t">restaurant_catalog.json</text><text x="636" y="376" class="s">the contract · defined once</text>
+
+        <line x1="702" y1="122" x2="702" y2="148" class="msg" marker-end="url(#a1)"/><text x="692" y="140" class="l" text-anchor="end">text</text>
+        <line x1="702" y1="212" x2="702" y2="238" class="msg" marker-end="url(#a1)"/><text x="692" y="230" class="l" text-anchor="end">reply</text>
+        <line x1="878" y1="328" x2="878" y2="304" class="msg" marker-end="url(#a1)"/><text x="888" y="320" class="l">prompt + check</text>
+        <path d="M960 100 H972 V271 H962" class="dash" marker-end="url(#a1)"/>
+        <text transform="translate(988 186) rotate(90)" text-anchor="middle" class="l">taps: no LLM</text>
+
+        <line x1="382" y1="91" x2="618" y2="91" class="msg" marker-start="url(#a1)" marker-end="url(#a1)"/>
+        <text x="500" y="82" text-anchor="middle" class="l">WebSocket · one per turn</text>
+        <text x="500" y="110" text-anchor="middle" class="s">JSON frames by "type"</text>
+
+        <path d="M382 271 C 500 271 500 361 618 361" class="hotl" stroke-dasharray="6 5" marker-end="url(#a1h)" marker-start="url(#a1h)"/>
+        <text x="500" y="300" text-anchor="middle" class="lh">same catalogId</text>
+        <text x="500" y="318" text-anchor="middle" class="lh">same property names</text>
+      </svg>
+      </div>
+      <figcaption>The orange link is the only thing the two teams must keep in sync. Everything else changes independently.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band dark" id="turn">
+  <div class="wrap">
+    <h2>A typed message is one connection from open to close</h2>
+    <p>The socket opens when the user hits Send and closes when the server sends <code>turnCompleted</code>. Memory survives because every turn carries the same <code>sessionId</code>, which LangGraph uses as its <code>thread_id</code>.</p>
+    <figure>
+      <div class="scroll"><svg class="d" id="seq1" role="img" aria-label="Sequence of a typed turn: app sends userMessage, server sends turnStart, the agent calls OpenRouter and the list_restaurants tool while the server sends keepWaiting every 2 seconds, the LLM replies with a RestaurantResults macro, the server expands it and sends agentText, the a2ui createSurface frame and turnCompleted, then closes."></svg></div>
+      <figcaption>Orange frames are the A2UI part. Everything else is the small envelope you defined: turnStart, keepWaiting, agentText, turnCompleted.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band" id="tap">
+  <div class="wrap">
+    <h2>A card tap is a new turn that never reaches the LLM</h2>
+    <p>The card dispatches the A2UI action <code>show_details</code> with <code>{restaurantId}</code>. The app opens a fresh socket and sends it as <code>userAction</code>. The server feeds the line <code>root = RestaurantDetailsCard("r3")</code> into the same macro pipeline it uses for LLM output.</p>
+    <figure>
+      <div class="scroll"><svg class="d" id="seq2" role="img" aria-label="Sequence of a card tap: the card dispatches show_details, the app sends userAction on a new socket, the server sends turnStart, expands the RestaurantDetailsCard macro without calling the agent, sends the a2ui frame and turnCompleted, then closes."></svg></div>
+      <figcaption>The Navigate and Call buttons never touch the server: they are plain Android intents inside your components.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band" id="macro">
+  <div class="wrap">
+    <h2>From one macro line to a native card</h2>
+    <p>The LLM only writes ids. Names, photos, ratings and the tap action are filled in by Python, so the cards can never show invented data.</p>
+    <div class="steps">
+      <div class="step"><h3>1 · LLM writes</h3><pre>Here are the best places:
+&lt;a2ui&gt;
+root = RestaurantResults(
+  ["r2","r6","r1"])
+&lt;/a2ui&gt;</pre></div>
+      <div class="step"><h3>2 · Server splits</h3><p><code>processor.parse_response</code> returns a <code>TextPart</code> → <code>agentText</code> frame, and an <code>A2uiPart</code> → macro expansion. A broken block becomes an apology message.</p></div>
+      <div class="step k"><h3>3 · Macro expands</h3><p><code>RestaurantResults</code> looks up r2, r6 and r1 in <code>data.py</code> and builds a <code>RestaurantList</code> of <code>RestaurantCard</code>s, each with the action <code>show_details</code>.</p></div>
+      <div class="step"><h3>4 · Phone renders</h3><p><code>processor.processInput</code> matches <code>"component":"RestaurantCard"</code> to your Kotlin <code>RestaurantCardComponent</code>.</p></div>
+    </div>
+    <h3 style="margin-top:28px">What actually goes over the wire</h3>
+    <pre>{"type":"a2ui","message":{"version":"1.0","createSurface":{
+  "surfaceId":"turn-7f3a","catalogId":"https://example.com/catalogs/restaurant/v1/catalog.json",
+  "components":[
+    {"id":"root","component":"RestaurantList","children":["root_children_0","root_children_1","root_children_2"]},
+    {"id":"root_children_0","component":"RestaurantCard","restaurantId":"r2","name":"Sakura Sushi Bar",
+     "imageUrl":"https://picsum.photos/seed/r2/800/500","rating":"4.8","cuisine":"Japanese",
+     "address":"12 Wardour St","lat":"51.5129","lng":"-0.1337",
+     "action":{"event":{"name":"show_details","context":{"restaurantId":"r2"}}}},
+    …
+  ]}}}</pre>
+    <p class="mute" style="margin-top:8px">Illustrative: generated component ids and the exact message split come from the SDK. The restaurants are made-up demo data.</p>
+  </div>
+</section>
+
+<section class="band dark" id="catalog">
+  <div class="wrap">
+    <h2>The catalog: defined once, implemented once on the phone</h2>
+    <div class="two">
+      <div>
+        <h3>Server: <code>restaurant_catalog.json</code></h3>
+        <p>An A2UI v1.0 JSON schema document. The server loads it to build the prompt and to check output. <code>a2ui codegen</code> turns it into Python builders the macros use. No per-component server code beyond the two macros.</p>
+      </div>
+      <div>
+        <h3>Android: <code>RestaurantCatalog.kt</code></h3>
+        <p>One <code>A2uiComponent</code> object per entry, drawn with your design system and registered in <code>A2uiCatalog(catalogId = …)</code> under the same id. The app never loads the JSON. It only has to use the same names.</p>
+      </div>
+    </div>
+    <h3 style="margin-top:24px">The contract (every data property is a string)</h3>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Component</th><th>Properties</th><th>Native behaviour</th></tr></thead>
+      <tbody>
+        <tr><td><code>RestaurantList</code></td><td><code>children</code></td><td>Column of cards</td></tr>
+        <tr><td><code>RestaurantCard</code></td><td><code>restaurantId, name, imageUrl, rating, cuisine, address, lat, lng, action</code></td><td>Tap → <code>dispatchAction</code>; Navigate → Maps intent</td></tr>
+        <tr><td><code>RestaurantDetails</code></td><td><code>restaurantId, name, imageUrl, rating, cuisine, priceRange, address, lat, lng, phone, hours, description, popularDishes</code></td><td>Navigate → Maps; Call → dialer</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="edges">
+  <div class="wrap">
+    <h2>Every turn ends with turnCompleted, even when something breaks</h2>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>When</th><th>What the user sees</th></tr></thead>
+      <tbody id="edgeRows"></tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section class="band dark" id="files">
+  <div class="wrap">
+    <h2>Where the plans live</h2>
+    <ul class="files">
+      <li><code>docs/superpowers/specs/2026-12-14-a2ui-restaurant-agent-design.md</code>: the design and all decisions</li>
+      <li><code>docs/superpowers/plans/2026-12-14-server.md</code>: Python server, 6 tasks</li>
+      <li><code>docs/superpowers/plans/2026-12-14-android.md</code>: Android sample app, 4 tasks</li>
+    </ul>
+    <p class="mute"><span class="hot">Open risk:</span> the Compose A2UI docs (1.0.0-alpha03) do not confirm A2UI v1.0 support. The app targets v1.0, so check the release notes before building its rendering task. The server can be built and tested on its own with the CLI client meanwhile.</p>
+  </div>
+</section>
+
+<script>
+{
+  const edges = [
+    ["No restaurant matches (\"sushi\" when there is none)", "A plain text reply"],
+    ["Greeting or off-topic question", "A plain text reply, no cards"],
+    ["LLM uses an unknown id or writes a broken block", "\"Sorry, I couldn't show that. Please try again.\""],
+    ["OpenRouter fails or takes over 60 s", "The same apology"],
+    ["App sends garbage or an unknown action", "\"I didn't understand that request.\""],
+    ["Socket drops, or no frame for 15 s", "\"Connection lost\" with a Retry button that resends the same frame"],
+    ["User types or taps while a turn is running", "Ignored: Send is disabled and taps are dropped"],
+    ["A photo fails to load", "Placeholder image; text and buttons still work"],
+    ["Google Maps is not installed", "Directions open in the browser"],
+    ["Server restarts", "Next turn starts a fresh conversation"]
+  ];
+  const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  document.getElementById('edgeRows').innerHTML = edges.map(e => `<tr><td>${esc(e[0])}</td><td>${esc(e[1])}</td></tr>`).join('');
+
+  function seq(id, actors, steps) {
+    const svg = document.getElementById(id);
+    const top = 64, gap = 42, H = top + 20 + steps.length * gap;
+    let s = `<defs><marker id="${id}a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="${id}h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff4f00"/></marker></defs>`;
+    actors.forEach(a => {
+      s += `<g${a.dim ? ' class="dim"' : ''}><rect x="${a.x - 80}" y="10" width="160" height="36" rx="8" class="box"/><text x="${a.x}" y="33" text-anchor="middle" class="t">${a.n}</text><line x1="${a.x}" y1="46" x2="${a.x}" y2="${H - 8}" class="life"/></g>`;
+    });
+    steps.forEach((st, i) => {
+      const y = top + i * gap + 14, a = actors[st[0]].x, b = actors[st[1]].x, k = st[3] || '';
+      if (a === b) {
+        const w = st[2].length * 6.6 + 18;
+        s += `<rect x="${a + 10}" y="${y - 15}" width="${w}" height="24" rx="5" class="note"/><text x="${a + 19}" y="${y + 2}" class="l">${st[2]}</text>`;
+      } else {
+        const end = b > a ? b - 3 : b + 3, hot = k === 'hot';
+        s += `<line x1="${a}" y1="${y}" x2="${end}" y2="${y}" class="${hot ? 'hotl' : k === 'dash' ? 'dash' : 'msg'}" marker-end="url(#${id}${hot ? 'h' : 'a'})"/><text x="${(a + b) / 2}" y="${y - 7}" text-anchor="middle" class="${hot ? 'lh' : 'l'}">${st[2]}</text>`;
+      }
+    });
+    svg.setAttribute('viewBox', `0 0 1000 ${H}`);
+    svg.innerHTML = s;
+  }
+
+  seq('seq1',
+    [{n:'Android app',x:110},{n:'Server /ws',x:380},{n:'LangGraph agent',x:640},{n:'OpenRouter LLM',x:890}],
+    [
+      [0,1,'open socket · userMessage "restaurants nearby"'],
+      [1,0,'turnStart {turnId}'],
+      [1,2,'run_agent(sessionId, text)'],
+      [2,3,'messages + tools'],
+      [3,2,'call list_restaurants()'],
+      [1,0,'keepWaiting (every 2 s)','dash'],
+      [2,2,'tool → 10 summaries'],
+      [2,3,'tool result'],
+      [3,2,'text + <a2ui>RestaurantResults([…])'],
+      [2,1,'raw reply'],
+      [1,1,'parse → expand macros'],
+      [1,0,'agentText "Here are…"'],
+      [1,0,'a2ui createSurface (cards)','hot'],
+      [1,0,'turnCompleted · close']
+    ].map(r => [r[0], r[1], r[2].replace(/</g,'&lt;').replace(/>/g,'&gt;'), r[3]]));
+
+  seq('seq2',
+    [{n:'Your card',x:110},{n:'Android app',x:360},{n:'Server /ws',x:640},{n:'LangGraph agent',x:890,dim:true}],
+    [
+      [0,1,'dispatchAction show_details {r3}'],
+      [1,2,'new socket · userAction'],
+      [2,1,'turnStart {turnId}'],
+      [2,2,'RestaurantDetailsCard("r3") → expand'],
+      [2,1,'a2ui createSurface (details)','hot'],
+      [2,1,'turnCompleted · close']
+    ]);
+}
+</script>
+</body>
+</html>
