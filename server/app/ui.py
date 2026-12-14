@@ -52,7 +52,7 @@ class UiSession:
                     body = next(v for k, v in wire.items() if k != "version")
                     body["surfaceId"] = f"turn-{turn_id}"
                     frames.append(protocol.a2ui(wire))
-            return frames
+            return frames or [protocol.agent_text(SORRY)]  # an empty reply is not an answer
         except Exception:
             log.exception("Could not turn the agent reply into UI. Raw output:\n%s", llm_output)
             return [protocol.agent_text(SORRY)]

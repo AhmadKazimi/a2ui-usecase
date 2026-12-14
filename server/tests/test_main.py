@@ -88,3 +88,11 @@ def test_client_disconnect_mid_turn(monkeypatch):
         ws.send_json({"type": "userMessage", "sessionId": "s", "text": "hi"})
         assert ws.receive_json()["type"] == "turnStart"
     # leaving the block disconnects; the test passes if no exception propagates
+
+
+def test_binary_first_frame_is_not_understood():
+    with TestClient(main.app).websocket_connect("/ws") as ws:
+        ws.send_bytes(b"\x00\x01")
+        frames = [ws.receive_json() for _ in range(3)]
+    assert [f["type"] for f in frames] == ["turnStart", "agentText", "turnCompleted"]
+    assert frames[1]["text"] == main.NOT_UNDERSTOOD

@@ -71,7 +71,10 @@ async def _heartbeat(ws: WebSocket) -> None:
 async def turn(ws: WebSocket) -> None:
     await ws.accept()
     try:
-        raw = await ws.receive_text()
+        first = await ws.receive()
+        if first["type"] == "websocket.disconnect":
+            return
+        raw = first.get("text") or ""  # a binary frame falls through to NOT_UNDERSTOOD
         turn_id = uuid.uuid4().hex
         await ws.send_json(protocol.turn_start(turn_id))
 

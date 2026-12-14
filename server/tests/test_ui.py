@@ -53,3 +53,7 @@ def test_broken_block_becomes_apology():
 def test_prompt_snippet_mentions_macros():
     s = get_ui_session("t6").prompt_snippet
     assert "RestaurantResults" in s and "RestaurantDetailsCard" in s
+
+
+def test_empty_reply_becomes_apology():
+    assert get_ui_session("t7").reply_to_frames("", "z") == [{"type": "agentText", "text": SORRY}]
