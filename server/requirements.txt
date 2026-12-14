@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+langgraph
+langchain-openai
+a2ui-agent-sdk
+python-dotenv
+websockets
+pytest
+httpx
