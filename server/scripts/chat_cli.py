@@ -2,6 +2,7 @@
 
   python scripts/chat_cli.py "give me restaurants nearby"
   python scripts/chat_cli.py --tap r3
+  python scripts/chat_cli.py --catalog rev2 "any offers today?"   # app on catalog rev 2
 """
 
 import argparse
@@ -12,8 +13,24 @@ from datetime import datetime, timezone
 
 import websockets
 
+CATALOGS = {
+    "rev1": "https://example.com/catalogs/restaurant/v0_9/catalog.json",
+    "rev2": "https://example.com/catalogs/restaurant/v0_9/rev2/catalog.json",
+}
+
+
+def with_capabilities(frame: dict, catalog: str) -> dict:
+    """`--catalog none` sends no capabilities, like today's app build (the server then uses rev 1)."""
+    if catalog != "none":
+        frame["a2uiClientCapabilities"] = {"v0.9": {"supportedCatalogIds": [CATALOGS[catalog]]}}
+    return frame
+
 
 def first_frame(args: argparse.Namespace) -> dict:
+    return with_capabilities(_frame(args), args.catalog)
+
+
+def _frame(args: argparse.Namespace) -> dict:
     if args.tap:
         return {
             "type": "userAction",
@@ -57,6 +74,8 @@ if __name__ == "__main__":
     p.add_argument("--session", default="cli")
     p.add_argument("--url", default="ws://localhost:8000/ws")
     p.add_argument("--raw", action="store_true", help="print a2ui frames as full JSON")
+    p.add_argument("--catalog", choices=["none", *CATALOGS], default="rev2",
+                   help="catalog the fake app advertises (default rev2; none = today's app)")
     if not sys.argv[1:]:
         print(__doc__)
     asyncio.run(main(p.parse_args()))

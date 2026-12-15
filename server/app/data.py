@@ -75,3 +75,23 @@ def list_restaurants(cuisine: str | None = None, min_rating: float | None = None
 def get_restaurant(restaurant_id: str) -> dict:
     """The full record. Raises KeyError for an unknown id."""
     return dict(_BY_ID[restaurant_id])
+
+
+# Demo for the mixed catalog (spec 2026-12-15 §5 "Proof it works"): a card the app has no native
+# component for. Apps on rev 2 get it built from generic blocks; nothing in the app changes.
+TODAYS_OFFER = {
+    "restaurantId": "r1",
+    "title": "Today's offer",
+    "text": "20% off all fresh pasta until 9 pm.",
+}
+
+
+def todays_offer() -> dict:
+    """Today's offer with the restaurant's name, photo, address and a ready-made directions URL."""
+    r = get_restaurant(TODAYS_OFFER["restaurantId"])
+    return TODAYS_OFFER | {
+        "restaurantName": r["name"],
+        "imageUrl": r["imageUrl"],
+        "address": r["address"],
+        "directionsUrl": f"https://www.google.com/maps/dir/?api=1&destination={r['lat']},{r['lng']}",
+    }

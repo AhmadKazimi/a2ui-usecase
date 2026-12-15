@@ -28,3 +28,12 @@ def test_get_full_record_and_unknown():
     assert r["imageUrl"] == "https://picsum.photos/seed/r1/800/500"
     with pytest.raises(KeyError):
         get_restaurant("r99")
+
+
+def test_todays_offer_comes_from_real_restaurant_data():
+    from app.data import get_restaurant, todays_offer
+
+    offer = todays_offer()
+    r = get_restaurant(offer["restaurantId"])
+    assert offer["restaurantName"] == r["name"] and offer["address"] == r["address"]
+    assert offer["directionsUrl"] == f"https://www.google.com/maps/dir/?api=1&destination={r['lat']},{r['lng']}"

@@ -28,4 +28,14 @@ def get_restaurant_details(restaurant_id: str) -> dict:
         return {"error": "not found"}
 
 
-TOOLS = [list_restaurants, get_restaurant_details]
+@tool
+def get_todays_offer() -> dict:
+    """Today's special offer: title, text, the restaurant's name, photo, address and directionsUrl.
+
+    Use it when the user asks about offers, deals or discounts. Show it as a card built from the
+    generic blocks if your catalog has them; otherwise describe it in plain text.
+    """
+    return data.todays_offer()
+
+
+TOOLS = [list_restaurants, get_restaurant_details, get_todays_offer]
