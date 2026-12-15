@@ -9,8 +9,8 @@ from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.prebuilt import create_react_agent
 
+from app.catalogs import REV1, Revision
 from app.tools import TOOLS
-from app.ui import PROMPT_SNIPPET
 
 load_dotenv()
 
@@ -37,8 +37,18 @@ root = RestaurantList([c1])
 When there is nothing to show (no matches, greetings, off-topic), answer in plain text with no <a2ui> block.
 """
 
-_memory = MemorySaver()  # conversation memory, keyed by thread_id = sessionId
-_agent = None
+# Only for apps on catalog rev 2 (spec 2026-12-15 §3): they can also draw the generic blocks.
+GENERIC_BLOCKS_PROMPT = """Your catalog also has generic building blocks: Card, Column, Row, Text, Image, Icon, Button, Divider.
+- Restaurants are ALWAYS shown with RestaurantCard / RestaurantList / RestaurantDetails, never rebuilt from generic blocks.
+- Anything else that is clearer as UI (today's offer, a short tip or summary) is one <a2ui> block built from the
+  generic blocks, e.g. a Card whose child is a Column of Text and a Button.
+- A Button that opens something on the phone uses openUrl as its action:
+  directions: openUrl(url="https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>"), phone: openUrl(url="tel:<phone>").
+- Every text, link and number shown must come from a tool result.
+"""
+
+_memory = MemorySaver()  # conversation memory, keyed by thread_id = sessionId; shared by all revisions
+_agents: dict[str, object] = {}  # one compiled agent per catalog revision (the prompt differs)
 _llm: ChatOpenAI | None = None
 
 
@@ -54,17 +64,22 @@ def _get_llm() -> ChatOpenAI:
     return _llm
 
 
-def _get_agent():
-    global _agent
-    if _agent is None:  # one agent for everyone; memory is per session via thread_id
-        prompt = SYSTEM_PROMPT + "\n\n" + PROMPT_SNIPPET
-        _agent = create_react_agent(_get_llm(), TOOLS, prompt=prompt, checkpointer=_memory)
-    return _agent
+def system_prompt(revision: Revision) -> str:
+    extra = GENERIC_BLOCKS_PROMPT + "\n" if revision.has_generic_blocks else ""
+    return SYSTEM_PROMPT + "\n" + extra + "\n" + revision.prompt_snippet
 
 
-async def run_agent(session_id: str, text: str) -> str:
-    """Runs one user message through the agent and returns its final reply text (may contain <a2ui>)."""
-    result = await _get_agent().ainvoke(
+def _get_agent(revision: Revision):
+    if revision.id not in _agents:
+        _agents[revision.id] = create_react_agent(
+            _get_llm(), TOOLS, prompt=system_prompt(revision), checkpointer=_memory
+        )
+    return _agents[revision.id]
+
+
+async def run_agent(session_id: str, text: str, revision: Revision = REV1) -> str:
+    """Runs one user message through the agent for the app's catalog revision and returns its reply (may contain <a2ui>)."""
+    result = await _get_agent(revision).ainvoke(
         {"messages": [("user", text)]},
         config={"configurable": {"thread_id": session_id}},
     )

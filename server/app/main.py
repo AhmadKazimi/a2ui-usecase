@@ -15,7 +15,7 @@ import uuid
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
-from app import protocol, ui
+from app import catalogs, protocol, ui
 from app.agent import run_agent
 
 # uvicorn only configures its own loggers; this makes the app's logs visible too.
@@ -56,12 +56,21 @@ async def _build_frames(raw: str, turn_id: str) -> list[dict]:
     except (ValueError, KeyError, TypeError):  # json.JSONDecodeError is a ValueError
         return [protocol.agent_text(NOT_UNDERSTOOD)]
 
+    # Which catalog this app can draw (spec 2026-12-15 §4). None: no surface at all, text only.
+    revision = catalogs.pick_revision(frame.get("a2uiClientCapabilities"))
     try:
         if kind == "userMessage":
-            reply = await asyncio.wait_for(run_agent(session_id, text), AGENT_TIMEOUT_SECONDS)
-            return ui.reply_to_frames(reply, turn_id)
+            reply = await asyncio.wait_for(
+                run_agent(session_id, text, revision or catalogs.REV1), AGENT_TIMEOUT_SECONDS
+            )
+            frames = ui.reply_to_frames(reply, turn_id, revision or catalogs.REV1)
+            if revision is None:
+                frames = [f for f in frames if f["type"] != "a2ui"] or [protocol.agent_text(ui.SORRY)]
+            return frames
+        if revision is None:
+            return [protocol.agent_text(ui.SORRY)]
         # A tap skips the LLM: the details surface is built straight from the data.
-        return ui.details_frames(restaurant_id, turn_id)
+        return ui.details_frames(restaurant_id, turn_id, revision)
     except Exception:
         log.exception("Turn %s failed", turn_id)
         return [protocol.agent_text(ui.SORRY)]
