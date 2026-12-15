@@ -73,6 +73,7 @@ def details_frames(restaurant_id: str, turn_id: str) -> list[dict]:
 
 
 def reply_to_frames(llm_output: str, turn_id: str) -> list[dict]:
+    log.info("LLM reply (turn %s):\n%s", turn_id, llm_output)
     try:
         parts = _processor.parse_response(llm_output)
         text = " ".join(p.text.strip() for p in parts if isinstance(p, TextPart) and p.text.strip())

@@ -10,6 +10,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import os
 import uuid
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -17,6 +18,13 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from app import protocol, ui
 from app.agent import run_agent
 
+# uvicorn only configures its own loggers; this makes the app's logs visible too.
+# LOG_LEVEL=DEBUG also shows every keepWaiting heartbeat.
+logging.basicConfig(
+    level=os.getenv("LOG_LEVEL", "INFO").upper(),
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    datefmt="%H:%M:%S",
+)
 log = logging.getLogger(__name__)
 
 HEARTBEAT_SECONDS = 2
@@ -59,11 +67,18 @@ async def _build_frames(raw: str, turn_id: str) -> list[dict]:
         return [protocol.agent_text(ui.SORRY)]
 
 
+async def _send(ws: WebSocket, frame: dict) -> None:
+    """Sends one frame to the app and logs it (heartbeats only at DEBUG)."""
+    level = logging.DEBUG if frame["type"] == "keepWaiting" else logging.INFO
+    log.log(level, "→ app  %s", json.dumps(frame, ensure_ascii=False))
+    await ws.send_json(frame)
+
+
 async def _heartbeat(ws: WebSocket) -> None:
     with contextlib.suppress(Exception):
         while True:
             await asyncio.sleep(HEARTBEAT_SECONDS)
-            await ws.send_json(protocol.keep_waiting())
+            await _send(ws, protocol.keep_waiting())
 
 
 @app.websocket("/ws")
@@ -74,8 +89,9 @@ async def turn(ws: WebSocket) -> None:
         if first["type"] == "websocket.disconnect":
             return
         raw = first.get("text") or ""  # a binary frame falls through to NOT_UNDERSTOOD
+        log.info("← app  %s", raw if raw else f"<{len(first.get('bytes') or b'')} binary bytes>")
         turn_id = uuid.uuid4().hex
-        await ws.send_json(protocol.turn_start(turn_id))
+        await _send(ws, protocol.turn_start(turn_id))
 
         work = asyncio.create_task(_build_frames(raw, turn_id))
         heartbeat = asyncio.create_task(_heartbeat(ws))
@@ -89,13 +105,14 @@ async def turn(ws: WebSocket) -> None:
                         work.cancel()
                         log.info("App disconnected mid-turn %s; turn cancelled", turn_id)
                         return
+                    log.info("← app  (ignored, mid-turn) %s", listener.result().get("text"))
                     listener = asyncio.create_task(ws.receive())  # stray frame: ignore it
         finally:
             heartbeat.cancel()
 
         for frame in work.result():
-            await ws.send_json(frame)
-        await ws.send_json(protocol.turn_completed(turn_id))
+            await _send(ws, frame)
+        await _send(ws, protocol.turn_completed(turn_id))
         listener.cancel()
         await ws.close()
     except WebSocketDisconnect:
