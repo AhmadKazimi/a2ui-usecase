@@ -2,7 +2,7 @@
 
 from langchain_core.tools import tool
 
-from app import data
+from app import data, ui
 
 
 @tool
@@ -12,16 +12,18 @@ def list_restaurants(cuisine: str | None = None, min_rating: float | None = None
     Optionally filter by cuisine and/or minimum rating (e.g. 4.5). Cuisine must be one of:
     Italian, Japanese, American, Indian, Mexican, Mediterranean, Vietnamese, French, Vegan.
     Map dishes to a cuisine first (sushi -> Japanese, pizza -> Italian, tacos -> Mexican).
-    Returns id, name, cuisine and rating, best rated first. An empty list means no match.
+    Returns, best rated first, every RestaurantCard property as a ready-to-copy string.
+    An empty list means no match.
     """
-    return data.list_restaurants(cuisine=cuisine, min_rating=min_rating)
+    found = data.list_restaurants(cuisine=cuisine, min_rating=min_rating)
+    return [ui.card_props(data.get_restaurant(r["id"])) for r in found]
 
 
 @tool
 def get_restaurant_details(restaurant_id: str) -> dict:
-    """Get every detail of one restaurant by id (e.g. "r1"): address, phone, hours, price, dishes."""
+    """Get every RestaurantDetails property of one restaurant by id (e.g. "r1"), as strings."""
     try:
-        return data.get_restaurant(restaurant_id)
+        return ui.details_props(data.get_restaurant(restaurant_id))
     except KeyError:
         return {"error": "not found"}
 

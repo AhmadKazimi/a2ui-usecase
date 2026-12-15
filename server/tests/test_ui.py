@@ -1,4 +1,5 @@
-from app.ui import SORRY, get_ui_session
+from app.data import get_restaurant
+from app.ui import CATALOG_ID, PROMPT_SNIPPET, SORRY, card_props, details_frames, reply_to_frames
 
 
 def _a2ui(frames):
@@ -6,54 +7,78 @@ def _a2ui(frames):
 
 
 def _components(frames):
-    out = []
-    for m in _a2ui(frames):
-        body = m.get("createSurface") or m.get("updateComponents") or {}
-        out += body.get("components", [])
-    return out
+    return [c for m in _a2ui(frames) for c in m.get("updateComponents", {}).get("components", [])]
+
+
+def _card(rid):
+    p = card_props(get_restaurant(rid))
+    args = ", ".join(f'"{p[k]}"' for k in ("restaurantId", "name", "imageUrl", "rating", "cuisine", "address", "lat", "lng"))
+    return f'RestaurantCard({args}, Event("show_details", {{restaurantId: "{rid}"}}))'
 
 
 def test_text_only():
-    f = get_ui_session("t1").reply_to_frames("Hi! Ask me about restaurants.", "x")
+    f = reply_to_frames("Hi! Ask me about restaurants.", "x")
     assert f == [{"type": "agentText", "text": "Hi! Ask me about restaurants."}]
 
 
-def test_results_macro_expands_with_real_data():
-    out = 'Here you go:\n<a2ui>\nroot = RestaurantResults(["r2","r1"])\n</a2ui>'
-    f = get_ui_session("t2").reply_to_frames(out, "abc")
+def test_cards_compile_to_v09():
+    out = f"Here you go:\n<a2ui>\nc1 = {_card('r2')}\nc2 = {_card('r1')}\nroot = RestaurantList([c1, c2])\n</a2ui>"
+    f = reply_to_frames(out, "abc")
     assert f[0] == {"type": "agentText", "text": "Here you go:"}
     msgs = _a2ui(f)
-    assert msgs and all(m["version"] == "1.0" for m in msgs)
-    assert all(next(v for k, v in m.items() if k != "version")["surfaceId"] == "turn-abc" for m in msgs)
+    assert [list(m)[1] for m in msgs] == ["createSurface", "updateComponents"]
+    assert all(m["version"] == "v0.9" for m in msgs)
+    assert msgs[0]["createSurface"] == {"surfaceId": "turn-abc", "catalogId": CATALOG_ID}
+    assert msgs[1]["updateComponents"]["surfaceId"] == "turn-abc"
     cards = [c for c in _components(f) if c["component"] == "RestaurantCard"]
     assert [c["restaurantId"] for c in cards] == ["r2", "r1"]
-    assert cards[0]["name"] == "Sakura Sushi Bar"
-    assert cards[0]["action"]["event"]["name"] == "show_details"
-    assert cards[0]["action"]["event"]["context"] == {"restaurantId": "r2"}
-    assert any(c["component"] == "RestaurantList" and c["id"] == "root" for c in _components(f))
+    assert cards[0]["name"] == "Sakura Sushi Bar" and cards[0]["rating"] == "4.8"
+    assert cards[0]["action"] == {"event": {"name": "show_details", "context": {"restaurantId": "r2"}}}
+    assert {"id": "root", "component": "RestaurantList", "children": ["c1", "c2"]} in _components(f)
 
 
-def test_details_macro():
-    f = get_ui_session("t3").reply_to_frames('<a2ui>root = RestaurantDetailsCard("r6")</a2ui>', "y")
-    d = [c for c in _components(f) if c["component"] == "RestaurantDetails"][0]
-    assert d["name"] == "Olive & Thyme" and d["phone"] and d["rating"] == "4.7"
-    assert isinstance(d["popularDishes"], str) and ", " in d["popularDishes"]
-
-
-def test_unknown_id_becomes_apology():
-    f = get_ui_session("t4").reply_to_frames('<a2ui>root = RestaurantResults(["r99"])</a2ui>', "z")
-    assert f == [{"type": "agentText", "text": SORRY}]
+def test_invented_restaurant_becomes_apology():
+    out = f"<a2ui>root = RestaurantList([{_card('r1').replace('\"r1\"', '\"r99\"')}])</a2ui>"
+    assert reply_to_frames(out, "z") == [{"type": "agentText", "text": SORRY}]
 
 
 def test_broken_block_becomes_apology():
-    f = get_ui_session("t5").reply_to_frames("<a2ui>root = (((</a2ui>", "z")
-    assert f == [{"type": "agentText", "text": SORRY}]
+    assert reply_to_frames("<a2ui>root = (((</a2ui>", "z") == [{"type": "agentText", "text": SORRY}]
 
 
-def test_prompt_snippet_mentions_macros():
-    s = get_ui_session("t6").prompt_snippet
-    assert "RestaurantResults" in s and "RestaurantDetailsCard" in s
+def test_missing_property_becomes_apology():
+    out = '<a2ui>root = RestaurantList([RestaurantCard("r1", "Luigi\'s")])</a2ui>'
+    assert reply_to_frames(out, "z") == [{"type": "agentText", "text": SORRY}]
 
 
 def test_empty_reply_becomes_apology():
-    assert get_ui_session("t7").reply_to_frames("", "z") == [{"type": "agentText", "text": SORRY}]
+    assert reply_to_frames("", "z") == [{"type": "agentText", "text": SORRY}]
+
+
+def test_prompt_snippet_lists_components_not_macros():
+    assert "RestaurantCard(" in PROMPT_SNIPPET and "RestaurantDetails(" in PROMPT_SNIPPET
+    assert "RestaurantResults" not in PROMPT_SNIPPET
+
+
+def test_details_frames_from_data():
+    f = details_frames("r6", "t")
+    msgs = _a2ui(f)
+    assert msgs[0] == {"version": "v0.9", "createSurface": {"surfaceId": "turn-t", "catalogId": CATALOG_ID}}
+    (d,) = msgs[1]["updateComponents"]["components"]
+    assert d["id"] == "root" and d["component"] == "RestaurantDetails"
+    assert d["name"] == "Olive & Thyme" and d["rating"] == "4.7" and d["phone"]
+    assert ", " in d["popularDishes"]
+    assert all(isinstance(v, str) for v in d.values())
+
+
+def test_details_frames_unknown_id():
+    assert details_frames("r99", "t") == [{"type": "agentText", "text": SORRY}]
+
+
+def test_details_frames_pass_sdk_validation():
+    from a2ui.core import Catalog
+    from a2ui.utils import validate_payload
+
+    from app.ui import _CATALOG_DOC
+
+    validate_payload([Catalog.from_json(_CATALOG_DOC)], [f["message"] for f in details_frames("r3", "t")])

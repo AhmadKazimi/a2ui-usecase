@@ -1,161 +1,185 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://example.com/catalogs/restaurant/v1/catalog.json",
-  "catalogId": "https://example.com/catalogs/restaurant/v1/catalog.json",
-  "protocolVersion": "1.0",
+  "$id": "https://example.com/catalogs/restaurant/v0_9/catalog.json",
+  "catalogId": "https://example.com/catalogs/restaurant/v0_9/catalog.json",
+  "protocolVersion": "0.9",
   "title": "Restaurant catalog",
-  "description": "Native restaurant components rendered by the Android sample app.",
+  "description": "Native restaurant components rendered by the Android sample app (A2UI v0.9).",
   "components": {
     "RestaurantList": {
       "type": "object",
-      "description": "A vertical list of restaurant cards.",
-      "properties": {
-        "component": {
-          "const": "RestaurantList"
+      "allOf": [
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ComponentCommon"
         },
-        "children": {
-          "$ref": "common_types.json#/$defs/ChildList",
-          "description": "RestaurantCard ids."
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "RestaurantList"
+            },
+            "children": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ChildList",
+              "description": "RestaurantCard ids."
+            }
+          },
+          "required": [
+            "component",
+            "children"
+          ]
         }
-      },
-      "required": [
-        "component",
-        "children"
-      ]
+      ],
+      "unevaluatedProperties": false
     },
     "RestaurantCard": {
       "type": "object",
-      "description": "A tappable restaurant card with photo, rating, address and a Navigate button.",
-      "properties": {
-        "component": {
-          "const": "RestaurantCard"
+      "allOf": [
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ComponentCommon"
         },
-        "restaurantId": {
-          "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Restaurant id, e.g. r1."
-        },
-        "name": {
-          "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Restaurant name."
-        },
-        "imageUrl": {
-          "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Photo URL."
-        },
-        "rating": {
-          "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Rating out of 5, e.g. 4.6."
-        },
-        "cuisine": {
-          "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Cuisine, e.g. Italian."
-        },
-        "address": {
-          "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Street address."
-        },
-        "lat": {
-          "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Latitude, e.g. 51.5136."
-        },
-        "lng": {
-          "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Longitude, e.g. -0.1316."
-        },
-        "action": {
-          "$ref": "common_types.json#/$defs/Action",
-          "description": "Dispatched when the card is tapped."
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "RestaurantCard"
+            },
+            "restaurantId": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "Restaurant id, e.g. r1."
+            },
+            "name": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "Restaurant name."
+            },
+            "imageUrl": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "Photo URL."
+            },
+            "rating": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "Rating out of 5, e.g. 4.6."
+            },
+            "cuisine": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "Cuisine, e.g. Italian."
+            },
+            "address": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "Street address."
+            },
+            "lat": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "Latitude, e.g. 51.5136."
+            },
+            "lng": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "Longitude, e.g. -0.1316."
+            },
+            "action": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/Action",
+              "description": "Dispatched when the card is tapped."
+            }
+          },
+          "required": [
+            "component",
+            "restaurantId",
+            "name",
+            "imageUrl",
+            "rating",
+            "cuisine",
+            "address",
+            "lat",
+            "lng",
+            "action"
+          ]
         }
-      },
-      "required": [
-        "component",
-        "restaurantId",
-        "name",
-        "imageUrl",
-        "rating",
-        "cuisine",
-        "address",
-        "lat",
-        "lng",
-        "action"
-      ]
+      ],
+      "unevaluatedProperties": false
     },
     "RestaurantDetails": {
       "type": "object",
-      "description": "Full details of one restaurant with Navigate and Call buttons.",
-      "properties": {
-        "component": {
-          "const": "RestaurantDetails"
+      "allOf": [
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ComponentCommon"
         },
-        "restaurantId": {
-          "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Restaurant id, e.g. r1."
-        },
-        "name": {
-          "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Restaurant name."
-        },
-        "imageUrl": {
-          "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Photo URL."
-        },
-        "rating": {
-          "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Rating out of 5, e.g. 4.6."
-        },
-        "cuisine": {
-          "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Cuisine, e.g. Italian."
-        },
-        "address": {
-          "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Street address."
-        },
-        "lat": {
-          "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Latitude, e.g. 51.5136."
-        },
-        "lng": {
-          "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Longitude, e.g. -0.1316."
-        },
-        "priceRange": {
-          "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Price range, e.g. $$."
-        },
-        "phone": {
-          "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Phone number."
-        },
-        "hours": {
-          "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Opening hours."
-        },
-        "description": {
-          "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Short description."
-        },
-        "popularDishes": {
-          "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Popular dishes, comma separated."
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "RestaurantDetails"
+            },
+            "restaurantId": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "Restaurant id, e.g. r1."
+            },
+            "name": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "Restaurant name."
+            },
+            "imageUrl": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "Photo URL."
+            },
+            "rating": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "Rating out of 5, e.g. 4.6."
+            },
+            "cuisine": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "Cuisine, e.g. Italian."
+            },
+            "address": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "Street address."
+            },
+            "lat": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "Latitude, e.g. 51.5136."
+            },
+            "lng": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "Longitude, e.g. -0.1316."
+            },
+            "priceRange": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "Price range, e.g. $$."
+            },
+            "phone": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "Phone number."
+            },
+            "hours": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "Opening hours."
+            },
+            "description": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "Short description."
+            },
+            "popularDishes": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "Popular dishes, comma separated."
+            }
+          },
+          "required": [
+            "component",
+            "restaurantId",
+            "name",
+            "imageUrl",
+            "rating",
+            "cuisine",
+            "address",
+            "lat",
+            "lng",
+            "priceRange",
+            "phone",
+            "hours",
+            "description",
+            "popularDishes"
+          ]
         }
-      },
-      "required": [
-        "component",
-        "restaurantId",
-        "name",
-        "imageUrl",
-        "rating",
-        "cuisine",
-        "address",
-        "lat",
-        "lng",
-        "priceRange",
-        "phone",
-        "hours",
-        "description",
-        "popularDishes"
-      ]
+      ],
+      "unevaluatedProperties": false
     }
   },
   "$defs": {

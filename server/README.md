@@ -1,8 +1,11 @@
 # A2UI restaurant agent — server
 
 A LangGraph agent over 10 hardcoded restaurants. It answers over a WebSocket (one connection
-per turn) with A2UI v1.0 UI produced from server-side macros.
-Design: `../docs/superpowers/specs/2026-12-14-a2ui-restaurant-agent-design.md`.
+per turn) with **A2UI v0.9** UI. No macros: the LLM writes the catalog components itself
+(`RestaurantList`, `RestaurantCard`, `RestaurantDetails`) in A2UI Express, and the SDK validates
+them and compiles them to v0.9 JSON (`createSurface` + `updateComponents`).
+Design: `../docs/superpowers/specs/2026-12-14-a2ui-restaurant-agent-design.md` (written for
+v1.0 + macros; the `feat/server` branch has that version).
 
 ## Setup
 
@@ -51,6 +54,4 @@ Each `.` is a `keepWaiting` heartbeat.
 | `app/agent.py` | LangGraph ReAct agent, OpenRouter via `ChatOpenAI`, memory per `sessionId` |
 | `app/tools.py`, `app/data.py` | `list_restaurants`, `get_restaurant_details` over the 10 restaurants |
 | `app/catalog/restaurant_catalog.json` | **The contract** with the app: component and property names |
-| `app/restaurant_builders.py` | Typed builders for that catalog (hand-written in codegen shape; regenerate with `a2ui codegen` once the CLI is published) |
-| `app/macros.py` | `RestaurantResults(ids)`, `RestaurantDetailsCard(id)`: the only things the LLM writes |
-| `app/ui.py` | Parses the reply, expands macros, sets `surfaceId = turn-<turnId>` |
+| `app/ui.py` | Parses the reply into v0.9 messages, sets `surfaceId = turn-<turnId>`, rejects invented ids; builds the details surface for a tap without the LLM |

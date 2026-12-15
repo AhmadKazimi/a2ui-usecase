@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.main as main
+from tests.test_ui import _card
 
 
 @pytest.fixture(autouse=True)
@@ -29,7 +30,7 @@ def _turn(frame, monkeypatch=None, agent=None):
 
 def test_text_turn_order(monkeypatch):
     async def agent(sid, text):
-        return 'Here:\n<a2ui>root = RestaurantResults(["r1"])</a2ui>'
+        return f"Here:\n<a2ui>root = RestaurantList([{_card('r1')}])</a2ui>"
 
     f = _turn({"type": "userMessage", "sessionId": "s", "text": "nearby"}, monkeypatch, agent)
     types = [x["type"] for x in f if x["type"] != "keepWaiting"]
@@ -56,7 +57,7 @@ def test_tap_skips_llm(monkeypatch):
               "timestamp": "2026-12-14T10:00:00Z", "context": {"restaurantId": "r3"}}
     f = _turn({"type": "userAction", "sessionId": "s", "action": action}, monkeypatch, agent)
     msgs = [x["message"] for x in f if x["type"] == "a2ui"]
-    comps = [c for m in msgs for c in m["createSurface"]["components"]]
+    comps = [c for m in msgs for c in m.get("updateComponents", {}).get("components", [])]
     assert [c["name"] for c in comps if c["component"] == "RestaurantDetails"] == ["The Burger Yard"]
 
 

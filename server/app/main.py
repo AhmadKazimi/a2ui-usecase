@@ -51,10 +51,9 @@ async def _build_frames(raw: str, turn_id: str) -> list[dict]:
     try:
         if kind == "userMessage":
             reply = await asyncio.wait_for(run_agent(session_id, text), AGENT_TIMEOUT_SECONDS)
-        else:
-            # A tap skips the LLM: render the details macro directly, same pipeline.
-            reply = f'<a2ui>root = RestaurantDetailsCard({json.dumps(restaurant_id)})</a2ui>'
-        return ui.get_ui_session(session_id).reply_to_frames(reply, turn_id)
+            return ui.reply_to_frames(reply, turn_id)
+        # A tap skips the LLM: the details surface is built straight from the data.
+        return ui.details_frames(restaurant_id, turn_id)
     except Exception:
         log.exception("Turn %s failed", turn_id)
         return [protocol.agent_text(ui.SORRY)]

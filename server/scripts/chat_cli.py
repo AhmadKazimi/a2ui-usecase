@@ -43,9 +43,11 @@ async def main(args: argparse.Namespace) -> None:
 def summarize(frame: dict) -> str:
     if frame["type"] != "a2ui":
         return json.dumps(frame, ensure_ascii=False)
-    body = frame["message"].get("createSurface") or frame["message"].get("updateComponents") or {}
+    msg = frame["message"]
+    kind = "createSurface" if "createSurface" in msg else "updateComponents" if "updateComponents" in msg else "?"
+    body = msg.get(kind, {})
     names = [f'{c["component"]}({c.get("name", "")})'.replace("()", "") for c in body.get("components", [])]
-    return f'{{"type":"a2ui", surface {body.get("surfaceId")}: {", ".join(names)}}}  (--raw for full JSON)'
+    return f'{{"type":"a2ui", {kind} {body.get("surfaceId")}: {", ".join(names)}}}  (--raw for full JSON)'
 
 
 if __name__ == "__main__":
