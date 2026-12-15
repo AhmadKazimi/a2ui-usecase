@@ -2,6 +2,8 @@
 
 Date: 2026-12-14 · Status: approved in conversation, ready to plan
 
+> **Revised 2026-12-15:** §4 (capabilities field, v0.9), §5 (catalog), §6 (macros — dropped), §7, §10 (catalog) and §11 are superseded by `2026-12-15-mixed-catalog-design.md`. The build runs A2UI **v0.9** with A2UI Express and no macros.
+
 ## 1. Intent
 
 Learn and demo, end to end, how an LLM agent drives native mobile UI with the A2UI protocol:
