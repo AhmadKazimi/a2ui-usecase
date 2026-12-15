@@ -99,3 +99,19 @@ Server rules:
 - How the Android library wires `openUrl` for a custom `A2uiCatalog`
   (`A2uiBasicCatalogV1FunctionDefaults` / `toA2uiFunctions()`); confirm the exact call.
 - The SDK may need one `A2uiRequestProcessor` per catalog revision to keep prompt and validation per app.
+
+## 9. Implementation notes (2026-12-15, after building)
+
+- **Android generic blocks are Google's, not hand-written.** `androidx.compose.material3:material3-a2ui:1.0.0-alpha03`
+  ships a Material 3 implementation of the whole v0.9 basic catalog (`materialA2uiBasicCatalogV1`,
+  `MaterialA2uiBasicCatalogV1Defaults`). The app takes the 8 components and all basic functions (incl. `openUrl`)
+  from it; only the image renderer is ours (Coil). Styling follows the app's `MaterialTheme`.
+- **Surfaces render with that library's public `A2uiSurface`**, which uses the catalog named in `createSurface`,
+  so the screen no longer chooses a catalog.
+- `openUrl` is safe by construction: the engine runs function-call actions on the device and sends only
+  `event` actions to the server (`A2uiActionHandler`).
+- **Server rev 2 is built in code** (`app/catalogs.py`): `BasicCatalog().derive(catalog_id=REV2, components=[8 names + rev 1's native entries])`.
+  No generated JSON file.
+- Express syntax for a local link: `Button(child=label, action=openUrl(url="tel:…"))` →
+  `{"functionCall": {"call": "openUrl", "args": {"url": "tel:…"}}}`.
+- The card-tap path was already fixed on the server (`details_frames`) before this work.
