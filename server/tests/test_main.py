@@ -29,7 +29,7 @@ def _turn(frame, monkeypatch=None, agent=None):
 
 
 def test_text_turn_order(monkeypatch):
-    async def agent(sid, text, revision=None):
+    async def agent(sid, text):
         return f"Here:\n<a2ui>root = RestaurantList([{_card('r1')}])</a2ui>"
 
     f = _turn({"type": "userMessage", "sessionId": "s", "text": "nearby"}, monkeypatch, agent)
@@ -41,7 +41,7 @@ def test_text_turn_order(monkeypatch):
 def test_heartbeat_while_agent_slow(monkeypatch):
     main.HEARTBEAT_SECONDS = 0.05
 
-    async def agent(sid, text, revision=None):
+    async def agent(sid, text):
         await asyncio.sleep(0.2)
         return "hello"
 
@@ -50,7 +50,7 @@ def test_heartbeat_while_agent_slow(monkeypatch):
 
 
 def test_tap_skips_llm(monkeypatch):
-    async def agent(sid, text, revision=None):
+    async def agent(sid, text):
         raise AssertionError("LLM must not be called")
 
     action = {"name": "show_details", "surfaceId": "turn-a", "sourceComponentId": "c",
@@ -72,7 +72,7 @@ def test_unknown_action():
 
 
 def test_agent_error_still_completes(monkeypatch):
-    async def agent(sid, text, revision=None):
+    async def agent(sid, text):
         raise RuntimeError("openrouter down")
 
     f = _turn({"type": "userMessage", "sessionId": "s", "text": "hi"}, monkeypatch, agent)
@@ -80,7 +80,7 @@ def test_agent_error_still_completes(monkeypatch):
 
 
 def test_client_disconnect_mid_turn(monkeypatch):
-    async def agent(sid, text, revision=None):
+    async def agent(sid, text):
         await asyncio.sleep(1)
         return "late"
 
@@ -99,9 +99,9 @@ def test_binary_first_frame_is_not_understood():
     assert frames[1]["text"] == main.NOT_UNDERSTOOD
 
 
-# --- Catalog revisions (spec 2026-12-15 §4) ----------------------------------------------------
+# --- One catalog for every frame (spec 2026-12-15 §4) -----------------------------------------
 
-from app.catalogs import REV1, REV2  # noqa: E402
+from app.catalogs import CATALOG_ID  # noqa: E402
 
 
 def _caps(*ids):
@@ -112,44 +112,31 @@ def _catalog_ids(frames):
     return [f["message"]["createSurface"]["catalogId"] for f in frames if f["type"] == "a2ui" and "createSurface" in f["message"]]
 
 
-def _recording_agent(seen):
-    async def agent(sid, text, revision=None):
-        seen.append(revision)
-        return f"<a2ui>root = RestaurantList([{_card('r1')}])</a2ui>"
-
-    return agent
+async def _list_agent(sid, text):
+    return f"<a2ui>root = RestaurantList([{_card('r1')}])</a2ui>"
 
 
-def test_frame_without_capabilities_uses_rev1(monkeypatch):  # today's app
-    seen = []
-    f = _turn({"type": "userMessage", "sessionId": "s", "text": "nearby"}, monkeypatch, _recording_agent(seen))
-    assert seen == [REV1] and _catalog_ids(f) == [REV1.id]
+def test_frame_listing_the_catalog(monkeypatch):
+    frame = {"type": "userMessage", "sessionId": "s", "text": "nearby", "a2uiClientCapabilities": _caps(CATALOG_ID)}
+    assert _catalog_ids(_turn(frame, monkeypatch, _list_agent)) == [CATALOG_ID]
 
 
-def test_frame_advertising_rev2_uses_rev2(monkeypatch):
-    seen = []
-    frame = {"type": "userMessage", "sessionId": "s", "text": "nearby", "a2uiClientCapabilities": _caps(REV2.id)}
-    f = _turn(frame, monkeypatch, _recording_agent(seen))
-    assert seen == [REV2] and _catalog_ids(f) == [REV2.id]
+def test_frame_without_or_with_other_capabilities_still_gets_the_catalog(monkeypatch):
+    for caps in (None, _caps("https://other/c.json")):
+        frame = {"type": "userMessage", "sessionId": "s", "text": "nearby"}
+        if caps:
+            frame["a2uiClientCapabilities"] = caps
+        assert _catalog_ids(_turn(frame, monkeypatch, _list_agent)) == [CATALOG_ID], caps
 
 
-def test_app_supporting_none_of_our_catalogs_gets_text_only(monkeypatch):
-    async def agent(sid, text, revision=None):
-        return f"Here:\n<a2ui>root = RestaurantList([{_card('r1')}])</a2ui>"
-
-    frame = {"type": "userMessage", "sessionId": "s", "text": "nearby", "a2uiClientCapabilities": _caps("https://other/c.json")}
-    f = _turn(frame, monkeypatch, agent)
-    assert [x["type"] for x in f if x["type"] != "keepWaiting"] == ["turnStart", "agentText", "turnCompleted"]
-
-
-def test_tap_renders_details_under_the_apps_revision():
+def test_tap_renders_details_with_the_catalog():
     frame = {
         "type": "userAction", "sessionId": "s",
         "action": {"name": "show_details", "surfaceId": "turn-x", "sourceComponentId": "c1",
                    "timestamp": "2026-12-15T10:00:00Z", "context": {"restaurantId": "r3"}},
-        "a2uiClientCapabilities": _caps(REV2.id),
+        "a2uiClientCapabilities": _caps(CATALOG_ID),
     }
     f = _turn(frame)
-    assert _catalog_ids(f) == [REV2.id]
+    assert _catalog_ids(f) == [CATALOG_ID]
     comps = [c for x in f if x["type"] == "a2ui" for c in x["message"].get("updateComponents", {}).get("components", [])]
     assert comps[0]["component"] == "RestaurantDetails" and comps[0]["restaurantId"] == "r3"

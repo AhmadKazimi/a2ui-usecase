@@ -36,11 +36,10 @@ The Android emulator reaches it at `ws://10.0.2.2:8000/ws`; a phone on the same 
 .venv/bin/python scripts/chat_cli.py "any sushi?"
 .venv/bin/python scripts/chat_cli.py "what's the weather" # text only
 .venv/bin/python scripts/chat_cli.py --raw "nearby"     # full A2UI JSON
-.venv/bin/python scripts/chat_cli.py "any offers today?"            # generic-block card (rev 2)
-.venv/bin/python scripts/chat_cli.py --catalog none "any offers?"   # today's app: rev 1, text only
+.venv/bin/python scripts/chat_cli.py "any offers today?"   # generic-block card
 ```
 
-The CLI acts as an app on catalog rev 2 unless `--catalog` says otherwise.
+The CLI sends the same capabilities as the app.
 
 Each `.` is a `keepWaiting` heartbeat.
 
@@ -50,24 +49,19 @@ Each `.` is a `keepWaiting` heartbeat.
 .venv/bin/pytest -q
 ```
 
-## Catalog revisions (which UI an app can draw)
+## The catalog (which UI the agent may use)
 
-Every app frame may carry `"a2uiClientCapabilities": {"v0.9": {"supportedCatalogIds": [...]}}`
-(spec `docs/superpowers/specs/2026-12-15-mixed-catalog-design.md`). `app/catalogs.py` picks one revision per turn:
+One catalog, `…/restaurant/v0_9/rev2/catalog.json` (`app/catalogs.py`, spec
+`docs/superpowers/specs/2026-12-15-mixed-catalog-design.md`): the 8 generic blocks of the official
+v0.9 basic catalog (Text, Image, Icon, Row, Column, Card, Button, Divider) + its functions
+(`openUrl`…) + the 3 native restaurant components. New cards built from these need **no app release**.
 
-- **rev 1** `…/restaurant/v0_9/catalog.json`: the 3 native restaurant components. Used when the
-  frame has no capabilities (app builds before rev 2) or they are malformed.
-- **rev 2** `…/restaurant/v0_9/rev2/catalog.json`: the 8 generic blocks of the official v0.9 basic
-  catalog (Text, Image, Icon, Row, Column, Card, Button, Divider) + its functions (`openUrl`…) +
-  the same 3 native components. New cards built from generic blocks need **no app release**.
-- None of ours listed: the answer is text only.
+It sets the prompt snippet, what validation accepts and `createSurface.catalogId`. The app sends
+`"a2uiClientCapabilities": {"v0.9": {"supportedCatalogIds": [<this id>]}}` in every frame; a frame
+without it still gets this catalog (the server logs it).
 
-The revision decides the prompt snippet, what validation accepts and `createSurface.catalogId`.
-A new **native** component still needs an app release: add it to `restaurant_catalog.json`, create the
-next revision in `catalogs.py`, and ship the app that advertises it.
-
-**Retiring rev 1** (one app release after rev 2): remove `REV1` from `REVISIONS` (frames without
-capabilities then need a decision: rev 2 or text only), and remove `RestaurantCatalogRev1` from the app.
+A new **native** component needs an app release: add its schema to `restaurant_catalog.json`, add it to
+`NATIVE_COMPONENTS`, and ship the app that draws it. Changing the catalog id needs both sides changed together.
 
 ## Where things are
 
@@ -76,6 +70,6 @@ capabilities then need a decision: rev 2 or text only), and remove `RestaurantCa
 | `app/main.py` | `/ws` turn: turnStart → keepWaiting → content → turnCompleted → close |
 | `app/agent.py` | LangGraph ReAct agent, OpenRouter via `ChatOpenAI`, memory per `sessionId` |
 | `app/tools.py`, `app/data.py` | `list_restaurants`, `get_restaurant_details`, `get_todays_offer` over the 10 restaurants |
-| `app/catalog/restaurant_catalog.json` | **The contract** with the app: the native components (rev 1) |
-| `app/catalogs.py` | Catalog revisions (rev 2 = generic blocks + native) and which one an app gets |
+| `app/catalog/restaurant_catalog.json` | JSON schemas of the 3 native components |
+| `app/catalogs.py` | **The contract** with the app: the one catalog (generic blocks + native) |
 | `app/ui.py` | Parses the reply into v0.9 messages, sets `surfaceId = turn-<turnId>`, rejects invented ids; builds the details surface for a tap without the LLM |

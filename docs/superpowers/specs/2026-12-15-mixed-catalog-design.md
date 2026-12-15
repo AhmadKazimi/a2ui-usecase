@@ -1,5 +1,7 @@
 # Mixed Catalog — Design (revision of 2026-12-14 spec)
 
+> **Update 2026-12-15: rev 1 removed.** There is now one catalog, the rev 2 one (8 generic blocks + all basic functions + the 3 native components, id `https://example.com/catalogs/restaurant/v0_9/rev2/catalog.json`). The server always answers with it, also for frames without capabilities or with other ids (it logs those). The app registers only this catalog (`restaurantCatalog(context)`, `RESTAURANT_CATALOG_ID`); the server exposes `CATALOG_ID`, `CATALOG`, `PROCESSOR`, `PROMPT_SNIPPET` and `app_lists_catalog()` instead of revisions. Everything below about rev 1, `pick_revision` or keeping rev 1 for a release is history.
+
 Date: 2026-12-15 · Status: draft, waiting for owner approval
 Revises: `2026-12-14-a2ui-restaurant-agent-design.md` §4, §5, §6, §7, §10 (catalog), §11.
 

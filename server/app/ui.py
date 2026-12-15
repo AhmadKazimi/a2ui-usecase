@@ -1,9 +1,9 @@
 """Turns the agent's final text into WebSocket frames (A2UI v0.9, no macros).
 
 Text outside <a2ui>…</a2ui> becomes one agentText frame. The block inside is A2UI Express
-written by the LLM; the SDK validates it against the turn's catalog revision (see catalogs.py)
-and compiles it to A2UI v0.9 JSON messages, each sent as one a2ui frame. A component the
-revision lacks fails validation, so an app never gets a surface it can't draw.
+written by the LLM; the SDK validates it against the catalog (see catalogs.py) and compiles it
+to A2UI v0.9 JSON messages, each sent as one a2ui frame. A component the catalog lacks fails
+validation, so the app never gets a surface it can't draw.
 """
 
 from __future__ import annotations
@@ -13,16 +13,12 @@ import logging
 from a2ui.parser import A2uiPart, TextPart
 
 from app import data, protocol
-from app.catalogs import REV1, Revision
+from app.catalogs import CATALOG_ID, PROCESSOR, PROMPT_SNIPPET  # noqa: F401  (re-exported)
 
 log = logging.getLogger(__name__)
 
 SORRY = "Sorry, I couldn't show that. Please try again."
 VERSION = "v0.9"
-
-# Rev 1 values, kept for callers that don't pass a revision (today's app, existing tests).
-CATALOG_ID = REV1.id
-PROMPT_SNIPPET: str = REV1.prompt_snippet  # tells the LLM the Express grammar + our 3 components
 
 
 def card_props(r: dict) -> dict:
@@ -54,7 +50,7 @@ def _surface(turn_id: str) -> str:
     return f"turn-{turn_id}"
 
 
-def details_frames(restaurant_id: str, turn_id: str, revision: Revision = REV1) -> list[dict]:
+def details_frames(restaurant_id: str, turn_id: str) -> list[dict]:
     """A card tap: the details surface built straight from data, no LLM. Unknown id → apology."""
     try:
         r = data.get_restaurant(restaurant_id)
@@ -63,15 +59,15 @@ def details_frames(restaurant_id: str, turn_id: str, revision: Revision = REV1) 
     surface_id = _surface(turn_id)
     root = {"id": "root", "component": "RestaurantDetails", **details_props(r)}
     return [
-        protocol.a2ui({"version": VERSION, "createSurface": {"surfaceId": surface_id, "catalogId": revision.id}}),
+        protocol.a2ui({"version": VERSION, "createSurface": {"surfaceId": surface_id, "catalogId": CATALOG_ID}}),
         protocol.a2ui({"version": VERSION, "updateComponents": {"surfaceId": surface_id, "components": [root]}}),
     ]
 
 
-def reply_to_frames(llm_output: str, turn_id: str, revision: Revision = REV1) -> list[dict]:
-    log.info("LLM reply (turn %s, catalog %s):\n%s", turn_id, revision.id, llm_output)
+def reply_to_frames(llm_output: str, turn_id: str) -> list[dict]:
+    log.info("LLM reply (turn %s):\n%s", turn_id, llm_output)
     try:
-        parts = revision.processor.parse_response(llm_output)
+        parts = PROCESSOR.parse_response(llm_output)
         text = " ".join(p.text.strip() for p in parts if isinstance(p, TextPart) and p.text.strip())
         frames = [protocol.agent_text(text)] if text else []
         for msg in (m for p in parts if isinstance(p, A2uiPart) for m in p.a2ui):

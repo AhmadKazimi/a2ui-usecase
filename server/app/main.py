@@ -56,30 +56,34 @@ async def _build_frames(raw: str, turn_id: str) -> list[dict]:
     except (ValueError, KeyError, TypeError):  # json.JSONDecodeError is a ValueError
         return [protocol.agent_text(NOT_UNDERSTOOD)]
 
-    # Which catalog this app can draw (spec 2026-12-15 §4). None: no surface at all, text only.
-    revision = catalogs.pick_revision(frame.get("a2uiClientCapabilities"))
+    # One catalog for every app (spec 2026-12-15 §4); a frame that doesn't list it still gets it.
+    if not catalogs.app_lists_catalog(frame.get("a2uiClientCapabilities")):
+        log.info("Frame does not list catalog %s: %r", catalogs.CATALOG_ID, frame.get("a2uiClientCapabilities"))
     try:
         if kind == "userMessage":
-            reply = await asyncio.wait_for(
-                run_agent(session_id, text, revision or catalogs.REV1), AGENT_TIMEOUT_SECONDS
-            )
-            frames = ui.reply_to_frames(reply, turn_id, revision or catalogs.REV1)
-            if revision is None:
-                frames = [f for f in frames if f["type"] != "a2ui"] or [protocol.agent_text(ui.SORRY)]
-            return frames
-        if revision is None:
-            return [protocol.agent_text(ui.SORRY)]
+            reply = await asyncio.wait_for(run_agent(session_id, text), AGENT_TIMEOUT_SECONDS)
+            return ui.reply_to_frames(reply, turn_id)
         # A tap skips the LLM: the details surface is built straight from the data.
-        return ui.details_frames(restaurant_id, turn_id, revision)
+        return ui.details_frames(restaurant_id, turn_id)
     except Exception:
         log.exception("Turn %s failed", turn_id)
         return [protocol.agent_text(ui.SORRY)]
 
 
+def _pretty(frame: dict | str) -> str:
+    """Indented JSON for the logs; a text frame that isn't JSON is logged as is."""
+    if isinstance(frame, str):
+        try:
+            frame = json.loads(frame)
+        except ValueError:
+            return frame
+    return json.dumps(frame, ensure_ascii=False, indent=2)
+
+
 async def _send(ws: WebSocket, frame: dict) -> None:
     """Sends one frame to the app and logs it (heartbeats only at DEBUG)."""
     level = logging.DEBUG if frame["type"] == "keepWaiting" else logging.INFO
-    log.log(level, "→ app  %s", json.dumps(frame, ensure_ascii=False))
+    log.log(level, "→ app  %s", _pretty(frame))
     await ws.send_json(frame)
 
 
@@ -98,7 +102,7 @@ async def turn(ws: WebSocket) -> None:
         if first["type"] == "websocket.disconnect":
             return
         raw = first.get("text") or ""  # a binary frame falls through to NOT_UNDERSTOOD
-        log.info("← app  %s", raw if raw else f"<{len(first.get('bytes') or b'')} binary bytes>")
+        log.info("← app  %s", _pretty(raw) if raw else f"<{len(first.get('bytes') or b'')} binary bytes>")
         turn_id = uuid.uuid4().hex
         await _send(ws, protocol.turn_start(turn_id))
 

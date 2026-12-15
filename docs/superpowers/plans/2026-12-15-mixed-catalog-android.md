@@ -1,5 +1,7 @@
 # Mixed Catalog — Android Implementation Plan
 
+> **Update 2026-12-15: rev 1 removed.** There is now one catalog, the rev 2 one (8 generic blocks + all basic functions + the 3 native components, id `https://example.com/catalogs/restaurant/v0_9/rev2/catalog.json`). The server always answers with it, also for frames without capabilities or with other ids (it logs those). The app registers only this catalog (`restaurantCatalog(context)`, `RESTAURANT_CATALOG_ID`); the server exposes `CATALOG_ID`, `CATALOG`, `PROCESSOR`, `PROMPT_SNIPPET` and `app_lists_catalog()` instead of revisions. Everything below about rev 1, `pick_revision` or keeping rev 1 for a release is history.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** The app draws catalog rev 2 (8 generic A2UI blocks + the 3 native restaurant components + `openUrl`) and tells the server which catalog it supports, so new cards can ship from the server alone.

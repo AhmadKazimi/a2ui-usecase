@@ -1,19 +1,16 @@
-"""The catalog revisions the server can serve, and which one each app gets (spec 2026-12-15 §3–§4).
+"""The one UI catalog the agent may use (spec 2026-12-15 §3).
 
-rev 1: the 3 native restaurant components (restaurant_catalog.json). For apps that send no
-       capabilities (today's build). Remove one app release after rev 2 ships.
-rev 2: the 8 generic building blocks of the official A2UI v0.9 basic catalog + all its functions
-       (openUrl…) + the same 3 native components. One catalog, so a card can mix both kinds.
+The 8 generic building blocks of the official A2UI v0.9 basic catalog + all its functions
+(openUrl…) + the 3 native restaurant components, under one id, so a card can mix both kinds.
+The Android app registers the same id (RESTAURANT_CATALOG_ID) and draws every surface with it.
 
-Each revision has its own request processor: the prompt snippet the LLM sees and the validation
-of its reply only ever cover what that app can draw.
+The processor holds the prompt snippet the LLM sees and validates every reply against this catalog.
 """
 
 from __future__ import annotations
 
 import json
 import logging
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -23,71 +20,34 @@ from a2ui.processor import A2uiRequestProcessor
 
 log = logging.getLogger(__name__)
 
-REV1_ID = "https://example.com/catalogs/restaurant/v0_9/catalog.json"
-REV2_ID = "https://example.com/catalogs/restaurant/v0_9/rev2/catalog.json"
+# Must equal the Android app's RESTAURANT_CATALOG_ID exactly.
+CATALOG_ID = "https://example.com/catalogs/restaurant/v0_9/rev2/catalog.json"
 
 # Must match the Android app's GENERIC_COMPONENT_NAMES and native components exactly.
 GENERIC_COMPONENTS = ["Text", "Image", "Icon", "Row", "Column", "Card", "Button", "Divider"]
 NATIVE_COMPONENTS = ["RestaurantList", "RestaurantCard", "RestaurantDetails"]
 
-CATALOG_PATH = Path(__file__).parent / "catalog" / "restaurant_catalog.json"
+# The JSON schemas of the native components. Only their component entries are used.
+NATIVE_SCHEMAS_PATH = Path(__file__).parent / "catalog" / "restaurant_catalog.json"
 
 
-@dataclass(frozen=True)
-class Revision:
-    id: str
-    catalog: Any  # a2ui Catalog
-    processor: A2uiRequestProcessor
-
-    @property
-    def prompt_snippet(self) -> str:
-        return self.processor.prompt_snippet
-
-    @property
-    def has_generic_blocks(self) -> bool:
-        return all(self.catalog.get_component(n) is not None for n in GENERIC_COMPONENTS)
+def _native_components() -> list:
+    natives = Catalog.from_json(json.loads(NATIVE_SCHEMAS_PATH.read_text()))
+    return [natives.get_component(n) for n in NATIVE_COMPONENTS]
 
 
-def _rev1_catalog():
-    return Catalog.from_json(json.loads(CATALOG_PATH.read_text()))
+CATALOG = BasicCatalog().derive(catalog_id=CATALOG_ID, components=[*GENERIC_COMPONENTS, *_native_components()])
+PROCESSOR = A2uiRequestProcessor(catalogs=[CATALOG])
+PROMPT_SNIPPET: str = PROCESSOR.prompt_snippet  # the Express grammar + every component and function signature
 
 
-def _rev2_catalog(rev1):
-    """The official basic catalog's generic blocks, plus rev 1's native components, under the rev 2 id."""
-    natives = [rev1.get_component(n) for n in NATIVE_COMPONENTS]
-    return BasicCatalog().derive(catalog_id=REV2_ID, components=[*GENERIC_COMPONENTS, *natives])
+def app_lists_catalog(capabilities: Any) -> bool:
+    """Whether an app frame's `a2uiClientCapabilities` lists our catalog.
 
-
-def _revision(catalog) -> Revision:
-    return Revision(id=catalog.catalog_id, catalog=catalog, processor=A2uiRequestProcessor(catalogs=[catalog]))
-
-
-_rev1 = _rev1_catalog()
-REV1 = _revision(_rev1)
-REV2 = _revision(_rev2_catalog(_rev1))
-
-# The app lists ids in its order of preference; this is only the lookup table.
-REVISIONS: dict[str, Revision] = {REV2.id: REV2, REV1.id: REV1}
-
-
-def pick_revision(capabilities: Any) -> Revision | None:
-    """The revision for one app frame's `a2uiClientCapabilities`.
-
-    Missing (today's app) or malformed → rev 1, so old apps keep working.
-    The first id in `v0.9.supportedCatalogIds` the server holds wins.
-    None → the app can draw none of our catalogs: answer with text only.
+    The server answers with this catalog either way; False only means the app sent nothing or
+    something else, which is worth a log line when the app and server ids drift apart.
     """
-    if capabilities is None:
-        return REV1
     try:
-        ids = capabilities["v0.9"]["supportedCatalogIds"]
-        if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
-            raise TypeError("supportedCatalogIds")
-    except (KeyError, TypeError) as e:
-        log.warning("Malformed a2uiClientCapabilities (%s): %r; using rev 1", e, capabilities)
-        return REV1
-    for catalog_id in ids:
-        if catalog_id in REVISIONS:
-            return REVISIONS[catalog_id]
-    log.info("App supports none of our catalogs: %s", ids)
-    return None
+        return CATALOG_ID in capabilities["v0.9"]["supportedCatalogIds"]
+    except (KeyError, TypeError):
+        return False

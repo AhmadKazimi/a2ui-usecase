@@ -1,15 +1,9 @@
-"""The system prompt per catalog revision (spec 2026-12-15 §3)."""
+"""The system prompt: restaurant rules + generic-blocks rules + the catalog's prompt snippet."""
 
-from app.agent import GENERIC_BLOCKS_PROMPT, system_prompt
-from app.catalogs import REV1, REV2
-
-
-def test_rev1_prompt_has_no_generic_blocks():
-    p = system_prompt(REV1)
-    assert GENERIC_BLOCKS_PROMPT not in p and REV1.prompt_snippet in p
+from app.agent import GENERIC_BLOCKS_PROMPT, SYSTEM_PROMPT, system_prompt
+from app.catalogs import PROMPT_SNIPPET
 
 
-def test_rev2_prompt_teaches_generic_blocks_and_keeps_native_rule():
-    p = system_prompt(REV2)
-    assert GENERIC_BLOCKS_PROMPT in p and REV2.prompt_snippet in p
-    assert "RestaurantList([...])" in p  # restaurants still use the native components
+def test_prompt_has_all_three_parts():
+    p = system_prompt()
+    assert SYSTEM_PROMPT in p and GENERIC_BLOCKS_PROMPT in p and PROMPT_SNIPPET in p

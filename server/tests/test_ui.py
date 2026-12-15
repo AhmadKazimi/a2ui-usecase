@@ -1,5 +1,5 @@
 from app.data import get_restaurant
-from app.catalogs import REV1, REV2
+from app.catalogs import CATALOG
 from app.ui import CATALOG_ID, PROMPT_SNIPPET, SORRY, card_props, details_frames, reply_to_frames
 
 
@@ -79,10 +79,10 @@ def test_details_frames_unknown_id():
 def test_details_frames_pass_sdk_validation():
     from a2ui.utils import validate_payload
 
-    validate_payload([REV1.catalog], [f["message"] for f in details_frames("r3", "t")])
+    validate_payload([CATALOG], [f["message"] for f in details_frames("r3", "t")])
 
 
-# --- Catalog revisions (spec 2026-12-15) -------------------------------------------------------
+# --- Generic blocks (spec 2026-12-15) ---------------------------------------------------------
 
 GENERIC_CARD = (
     'root = Card(child=col)\n'
@@ -94,46 +94,22 @@ GENERIC_CARD = (
 )
 
 
-def test_rev2_compiles_generic_card_with_rev2_catalog_id():
-    f = reply_to_frames(f"<a2ui>\n{GENERIC_CARD}\n</a2ui>", "g", REV2)
+def test_generic_card_compiles():
+    f = reply_to_frames(f"<a2ui>\n{GENERIC_CARD}\n</a2ui>", "g")
     msgs = _a2ui(f)
-    assert msgs[0]["createSurface"]["catalogId"] == REV2.id
+    assert msgs[0]["createSurface"]["catalogId"] == CATALOG_ID
     by_id = {c["id"]: c for c in _components(f)}
     assert by_id["root"]["component"] == "Card"
     assert by_id["go"]["action"]["functionCall"]["call"] == "openUrl"
     assert by_id["go"]["action"]["functionCall"]["args"]["url"].startswith("https://www.google.com/maps/")
 
 
-def test_rev2_mixes_native_card_and_generic_text():
+def test_native_card_and_generic_text_mix():
     out = f'<a2ui>\nt = Text("Top pick for you", variant="h3")\nc1 = {_card("r1")}\nroot = Column([t, c1])\n</a2ui>'
-    types = {c["component"] for c in _components(reply_to_frames(out, "m", REV2))}
+    types = {c["component"] for c in _components(reply_to_frames(out, "m"))}
     assert types == {"Column", "Text", "RestaurantCard"}
 
 
-def test_rev1_rejects_generic_components():
-    # An old app can't draw Text/Card: the reply must not reach it as a surface.
-    assert reply_to_frames(f"<a2ui>\n{GENERIC_CARD}\n</a2ui>", "g", REV1) == [{"type": "agentText", "text": SORRY}]
-
-
-def test_rev2_still_rejects_made_up_restaurant():
-    out = f"<a2ui>root = RestaurantList([{_card('r1').replace('\"r1\"', '\"r99\"')}])</a2ui>"
-    assert reply_to_frames(out, "z", REV2) == [{"type": "agentText", "text": SORRY}]
-
-
-def test_rev1_restaurant_list_unchanged():
-    out = f"<a2ui>root = RestaurantList([{_card('r2')}])</a2ui>"
-    assert reply_to_frames(out, "a") == reply_to_frames(out, "a", REV1)
-    assert _a2ui(reply_to_frames(out, "a"))[0]["createSurface"]["catalogId"] == REV1.id
-
-
-def test_details_frames_use_the_turn_revision():
-    from a2ui.utils import validate_payload
-
-    f = details_frames("r3", "t", REV2)
-    assert _a2ui(f)[0]["createSurface"]["catalogId"] == REV2.id
-    validate_payload([REV2.catalog], [x["message"] for x in f])
-
-
-def test_rev2_prompt_snippet_teaches_generic_blocks_rev1_does_not():
-    assert "Button(" in REV2.prompt_snippet and "RestaurantCard(" in REV2.prompt_snippet
-    assert "Button(" not in REV1.prompt_snippet
+def test_component_outside_the_catalog_becomes_apology():
+    out = "<a2ui>\nroot = Slider(value=3)\n</a2ui>"  # a basic component the catalog leaves out
+    assert reply_to_frames(out, "s") == [{"type": "agentText", "text": SORRY}]
