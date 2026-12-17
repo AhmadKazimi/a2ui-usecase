@@ -59,5 +59,5 @@ Natives and generics mix in one surface: `root = Column([Text("Top pick", varian
 ## Changing the catalog
 
 - New generic-block card: no catalog change.
-- New/changed native component: add its schema to `restaurant_catalog.json`, its name to `NATIVE_COMPONENTS`, and ship the app that draws it. Installed apps that lack it cannot draw surfaces using it — tell the owner; catalog revisions were removed on 2026-12-15 and re-adding them is their call.
+- New/changed native component: add its schema under `components` in `restaurant_catalog.json` and a `{"$ref": "#/components/<Name>"}` entry in `$defs.anyComponent.oneOf`, its name to `NATIVE_COMPONENTS`, and ship the app that draws it. Installed apps that lack it cannot draw surfaces using it — tell the owner; catalog revisions were removed on 2026-12-15 and re-adding them is their call.
 - New catalog id: change `CATALOG_ID` (server), `RESTAURANT_CATALOG_ID` (app) and `scripts/chat_cli.py` together.

@@ -65,7 +65,7 @@ One bad id rejects the **whole** reply: a partial list would hide the fault.
 `main.py` sees `userAction` / `show_details` and skips the agent entirely:
 
 ```python
-r = data.get_restaurant(restaurant_id)                       # KeyError → [agentText(SORRY)]
+r = data.get_restaurant(restaurant_id)                       # KeyError → [agentText(SORRY)]; main.py still sends turnCompleted, then closes
 root = {"id": "root", "component": "RestaurantDetails", **details_props(r)}
 return [a2ui({"version": "v0.9", "createSurface": {"surfaceId": f"turn-{turn_id}", "catalogId": CATALOG_ID}}),
         a2ui({"version": "v0.9", "updateComponents": {"surfaceId": f"turn-{turn_id}", "components": [root]}})]

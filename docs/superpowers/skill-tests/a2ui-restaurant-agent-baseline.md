@@ -30,3 +30,15 @@ Plus frame-shape correctness (envelope `{"type":"a2ui","message":{version,…}}`
 2. Strings everywhere, stated as a rule with the reason.
 3. Native component change: what changes on each side, the old-app risk of keeping the id, and that catalog revisions were removed — bringing them back is the owner's decision, not the implementer's.
 4. Tests read frames via `f["message"]` (use the `_a2ui`/`_components` helpers in `tests/test_ui.py`).
+
+## With skill — 2026-12-17
+
+Same prompts, plus "First read .claude/skills/a2ui-restaurant-agent/SKILL.md" (S3: skill folder only, no code).
+
+**S1: pass.** Generic Card + `openUrl(url="tel:…")` with server-built `callUrl`, "no app release", correct envelope/`version`/catalog id, test via `_components`. Also spotted the real missing `get_cashback` prompt line.
+
+**S2: pass.** Schema with all-string required props, `NATIVE_COMPONENTS`, `ui.menu_props`, tool, prompt rule; app release required; catalog id kept; old-app risk raised as "Decision for the owner"; did **not** re-add revisions (proposed a server flag instead). Tests read via `_components`.
+
+**S3: pass.** Exact `userAction`/`show_details` frame, no LLM, `{"type":"a2ui","message":{"version":"v0.9",…}}`, full catalog id, `surfaceId` = new turn, string props, unknown id → SORRY + turnCompleted.
+
+**Refactor:** S3 flagged the unknown-id tap outcome stated in two places → `data-and-tools.md` now says SORRY then turnCompleted. S2 used `$defs.anyComponent.oneOf` registration not in the skill → added to `catalog.md`.
