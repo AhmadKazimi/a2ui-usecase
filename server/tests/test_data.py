@@ -37,3 +37,12 @@ def test_todays_offer_comes_from_real_restaurant_data():
     r = get_restaurant(offer["restaurantId"])
     assert offer["restaurantName"] == r["name"] and offer["address"] == r["address"]
     assert offer["directionsUrl"] == f"https://www.google.com/maps/dir/?api=1&destination={r['lat']},{r['lng']}"
+
+
+def test_cashback_comes_from_real_restaurant_data():
+    from app.data import cashback, get_restaurant
+
+    cb = cashback()
+    r = get_restaurant(cb["restaurantId"])
+    assert cb["restaurantName"] == r["name"] and cb["balance"]
+    assert cb["directionsUrl"] == f"https://www.google.com/maps/dir/?api=1&destination={r['lat']},{r['lng']}"

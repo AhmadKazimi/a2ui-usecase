@@ -38,4 +38,14 @@ def get_todays_offer() -> dict:
     return data.todays_offer()
 
 
-TOOLS = [list_restaurants, get_restaurant_details, get_todays_offer]
+@tool
+def get_cashback() -> dict:
+    """The user's cashback: title, balance, text, the restaurant's name, photo, address and directionsUrl.
+
+    Use it when the user asks about cashback, rewards, points or their balance. Show it as the cashback
+    card built from the generic blocks if your catalog has them; otherwise describe it in plain text.
+    """
+    return data.cashback()
+
+
+TOOLS = [list_restaurants, get_restaurant_details, get_todays_offer, get_cashback]

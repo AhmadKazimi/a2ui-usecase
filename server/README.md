@@ -37,6 +37,7 @@ The Android emulator reaches it at `ws://10.0.2.2:8000/ws`; a phone on the same 
 .venv/bin/python scripts/chat_cli.py "what's the weather" # text only
 .venv/bin/python scripts/chat_cli.py --raw "nearby"     # full A2UI JSON
 .venv/bin/python scripts/chat_cli.py "any offers today?"   # generic-block card
+.venv/bin/python scripts/chat_cli.py "what's my cashback?" # generic-block cashback card
 ```
 
 The CLI sends the same capabilities as the app.
@@ -69,7 +70,7 @@ A new **native** component needs an app release: add its schema to `restaurant_c
 |---|---|
 | `app/main.py` | `/ws` turn: turnStart → keepWaiting → content → turnCompleted → close |
 | `app/agent.py` | LangGraph ReAct agent, OpenRouter via `ChatOpenAI`, memory per `sessionId` |
-| `app/tools.py`, `app/data.py` | `list_restaurants`, `get_restaurant_details`, `get_todays_offer` over the 10 restaurants |
+| `app/tools.py`, `app/data.py` | `list_restaurants`, `get_restaurant_details`, `get_todays_offer`, `get_cashback` over the 10 restaurants |
 | `app/catalog/restaurant_catalog.json` | JSON schemas of the 3 native components |
 | `app/catalogs.py` | **The contract** with the app: the one catalog (generic blocks + native) |
 | `app/ui.py` | Parses the reply into v0.9 messages, sets `surfaceId = turn-<turnId>`, rejects invented ids; builds the details surface for a tap without the LLM |

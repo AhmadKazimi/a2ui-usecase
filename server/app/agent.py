@@ -44,6 +44,7 @@ GENERIC_BLOCKS_PROMPT = """Your catalog also has generic building blocks: Card, 
   generic blocks, e.g. a Card whose child is a Column of Text and a Button.
 - A Button that opens something on the phone uses openUrl as its action:
   directions: openUrl(url="https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>"), phone: openUrl(url="tel:<phone>").
+- for cashback alwas draw card UI 
 - Every text, link and number shown must come from a tool result.
 """
 

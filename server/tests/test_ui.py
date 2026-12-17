@@ -104,6 +104,28 @@ def test_generic_card_compiles():
     assert by_id["go"]["action"]["functionCall"]["args"]["url"].startswith("https://www.google.com/maps/")
 
 
+CASHBACK_CARD = (
+    'root = Card(child=col)\n'
+    'col = Column([title, balance, place, note, go])\n'
+    'title = Text("Your cashback", variant="h3")\n'
+    'balance = Text("£12.40", variant="h1")\n'
+    'place = Text("at Sakura Sushi Bar")\n'
+    'note = Text("5% back on every order this week.", variant="caption")\n'
+    'go = Button(child=goLabel, action=openUrl(url="https://www.google.com/maps/dir/?api=1&destination=51.5,-0.1"))\n'
+    'goLabel = Text("Directions")'
+)
+
+
+def test_cashback_card_compiles():
+    from app.agent import GENERIC_BLOCKS_PROMPT
+
+    assert "get_cashback" in GENERIC_BLOCKS_PROMPT
+    by_id = {c["id"]: c for c in _components(reply_to_frames(f"<a2ui>\n{CASHBACK_CARD}\n</a2ui>", "cb"))}
+    assert by_id["root"]["component"] == "Card"
+    assert by_id["balance"]["variant"] == "h1"
+    assert by_id["go"]["action"]["functionCall"]["call"] == "openUrl"
+
+
 def test_native_card_and_generic_text_mix():
     out = f'<a2ui>\nt = Text("Top pick for you", variant="h3")\nc1 = {_card("r1")}\nroot = Column([t, c1])\n</a2ui>'
     types = {c["component"] for c in _components(reply_to_frames(out, "m"))}

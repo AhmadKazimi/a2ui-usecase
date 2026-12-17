@@ -95,3 +95,23 @@ def todays_offer() -> dict:
         "address": r["address"],
         "directionsUrl": f"https://www.google.com/maps/dir/?api=1&destination={r['lat']},{r['lng']}",
     }
+
+
+# A second server-only card built from generic blocks: the user's cashback at one restaurant.
+CASHBACK = {
+    "restaurantId": "r2",
+    "title": "Your cashback",
+    "balance": "£12.40",
+    "text": "5% back on every order this week.",
+}
+
+
+def cashback() -> dict:
+    """The user's cashback with the restaurant's name, photo, address and a ready-made directions URL."""
+    r = get_restaurant(CASHBACK["restaurantId"])
+    return CASHBACK | {
+        "restaurantName": r["name"],
+        "imageUrl": r["imageUrl"],
+        "address": r["address"],
+        "directionsUrl": f"https://www.google.com/maps/dir/?api=1&destination={r['lat']},{r['lng']}",
+    }
