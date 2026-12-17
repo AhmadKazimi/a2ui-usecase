@@ -1,7 +1,8 @@
 # Worked example: a generic-block card (cashback)
 
 A card the app has no native component for, shipped from the server alone. Same recipe for offers,
-bookings, tips. Real code: `data.cashback()`, `tools.get_cashback`, `tests/test_ui.py::test_cashback_card_compiles`.
+bookings, tips. Real code: `data.cashback()`, `tools.get_cashback`, `tests/test_data.py::test_cashback_comes_from_real_restaurant_data`.
+`tests/test_ui.py::test_cashback_card_compiles` currently **fails**: `GENERIC_BLOCKS_PROMPT` does not yet contain the step 3 line.
 
 ## 1. Data — `server/app/data.py`
 
@@ -31,7 +32,7 @@ def get_cashback() -> dict:
 TOOLS = [..., get_cashback]
 ```
 
-## 3. Prompt — one line in `GENERIC_BLOCKS_PROMPT` (`server/app/agent.py`)
+## 3. Prompt — one line in `GENERIC_BLOCKS_PROMPT` (`server/app/agent.py`; not yet added for cashback)
 
 Name the tool and the card shape, e.g.:
 `- Cashback, rewards or balance: call get_cashback and always show it as a Card (title, balance as h1, restaurant, note, Directions button).`
@@ -57,12 +58,18 @@ No change to `ui.py`, `protocol.py`, `catalogs.py` or the app.
 
 ```python
 # tests/test_data.py — the data comes from the real restaurant
-def test_cashback_uses_restaurant():
-    c, r = data.cashback(), data.get_restaurant("r2")
-    assert c["restaurantName"] == r["name"] and c["directionsUrl"].endswith(f"{r['lat']},{r['lng']}")
+def test_cashback_comes_from_real_restaurant_data():
+    from app.data import cashback, get_restaurant
+
+    cb = cashback()
+    r = get_restaurant(cb["restaurantId"])
+    assert cb["restaurantName"] == r["name"] and cb["balance"]
+    assert cb["directionsUrl"] == f"https://www.google.com/maps/dir/?api=1&destination={r['lat']},{r['lng']}"
 
 # tests/test_ui.py — the prompt names the tool and the Express compiles (helpers _components/_a2ui read f["message"])
 def test_cashback_card_compiles():
+    from app.agent import GENERIC_BLOCKS_PROMPT
+
     assert "get_cashback" in GENERIC_BLOCKS_PROMPT
     by_id = {c["id"]: c for c in _components(reply_to_frames(f"<a2ui>\n{CASHBACK_CARD}\n</a2ui>", "cb"))}
     assert by_id["root"]["component"] == "Card"

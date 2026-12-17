@@ -137,7 +137,8 @@ data.py record → ui.card_props / ui.details_props → tool result → LLM writ
 The server then checks the reply (`ui.reply_to_frames`):
 1. SDK parse + validation against the catalog (unknown component, missing property, bad syntax → error).
 2. `surfaceId` overwritten with `turn-<turnId>`.
-3. Every `restaurantId` looked up in `data.py`; one invented id rejects the whole reply.
+3. Every component's `restaurantId` property looked up in `data.py`; one invented id rejects the whole reply
+   (the id inside a card's `Event` context is not checked; a bad one fails only when tapped).
 4. Any error or empty reply → `agentText` "Sorry, I couldn't show that. Please try again."
 
 Details and the prompt rules: [`data-and-tools.md`](../.claude/skills/a2ui-restaurant-agent/data-and-tools.md).

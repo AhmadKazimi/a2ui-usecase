@@ -24,7 +24,7 @@ Reference implementation: `server/app/` (`main.py`, `protocol.py`, `ui.py`, `cat
 | **Every component property is a string** (`"4.6"`, `"51.5136"`), copied from a tool result | Catalog props are `DynamicString`; numbers fail validation |
 | Tools return **ready-to-copy component props** (`ui.card_props`, `ui.details_props`) and ready-made URLs | The LLM copies, it never formats or invents |
 | Server overwrites `surfaceId = "turn-<turnId>"` on every message | The LLM's ids are never trusted |
-| Every `restaurantId` in the reply must exist in `data.py`; otherwise the whole reply → `SORRY` | No invented restaurants on screen |
+| Every component's `restaurantId` property must exist in `data.py`; otherwise the whole reply → `SORRY` (Event context id is not checked; a bad one fails only at tap time) | No invented restaurants on screen |
 | A tap (`userAction`, `show_details`) builds `RestaurantDetails` from data with **no LLM call** | Fast, free, deterministic |
 | Restaurants → native `RestaurantCard`/`RestaurantList`/`RestaurantDetails`; anything else → generic blocks | New generic cards ship server-only |
 | One WebSocket per turn; `keepWaiting` every 2 s; always end with `turnCompleted` then close | The app never hangs, even on errors |

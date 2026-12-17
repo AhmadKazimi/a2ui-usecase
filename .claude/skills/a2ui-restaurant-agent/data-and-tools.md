@@ -47,7 +47,9 @@ LangChain `@tool` functions that only read `data.py`. The docstring is the LLM's
 - Copy every value exactly as the tool returned it, always as a quoted string.
 - Nothing to show → plain text, no `<a2ui>`.
 - Generic blocks for non-restaurant UI; Buttons use `openUrl`; every text/link/number shown comes from a tool result.
-- One line per generic-block card naming its tool (e.g. `get_todays_offer`) and its shape.
+- Card-specific lines today: only `- for cashback alwas draw card UI` (it does not name `get_cashback`, so
+  `test_cashback_card_compiles` fails); the offer card is steered only by the `get_todays_offer` docstring.
+  Convention for new cards: one line naming the tool and the card shape (see `adding-a-card.md`).
 
 ## What the server checks (`ui.reply_to_frames(llm_output, turn_id)`)
 
@@ -55,7 +57,8 @@ LangChain `@tool` functions that only read `data.py`. The docstring is the LLM's
    (unknown component, missing property, syntax error → exception).
 2. Text parts → one `agentText` frame.
 3. Each compiled message: `surfaceId` overwritten with `turn-<turn_id>`.
-4. Each component with `restaurantId` → `data.get_restaurant(id)`; `KeyError` = invented restaurant.
+4. Each component's top-level `restaurantId` property → `data.get_restaurant(id)`; `KeyError` = invented restaurant.
+   The id inside an `Event(..., {restaurantId: …})` context is **not** checked; a bad one fails only when tapped (→ SORRY).
 5. Any exception, or no frames at all → `[agentText(SORRY)]`, and the raw LLM output is logged.
 
 One bad id rejects the **whole** reply: a partial list would hide the fault.
